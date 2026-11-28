@@ -126,3 +126,16 @@ fn settings_deserialize_with_serde_defaults() {
     assert_eq!(s.pane_gap, 8.0);
     assert!(s.keep_shells_running);
 }
+
+#[test]
+fn the_accent_color_defaults_to_catppuccin_blue_and_round_trips() {
+    // Settings > Accent color: stored by id; the front end resolves ids it
+    // does not know to the default, so any stored string is kept.
+    assert_eq!(Settings::default().accent_color, "catppuccin-blue");
+    assert_eq!(Settings::load("{}").accent_color, "catppuccin-blue");
+    let picked = Settings::load(r#"{"accentColor": "dracula-purple"}"#);
+    assert_eq!(picked.accent_color, "dracula-purple");
+    assert!(picked.to_json().contains(r#""accentColor": "dracula-purple""#) || picked.to_json().contains(r#""accentColor":"dracula-purple""#));
+    assert_eq!(Settings::load(r#"{"accentColor": 7}"#).accent_color, "catppuccin-blue");
+    assert_eq!(Settings::load(r#"{"accentColor": ""}"#).accent_color, "catppuccin-blue");
+}

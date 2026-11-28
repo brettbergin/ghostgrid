@@ -447,6 +447,12 @@ applied immediately in every window. Escape or Done closes it.
 - **Panes**: headers, activity badges, the gap between panes (0-24 px),
   and Animations: Springy (default), Smooth (no overshoot), or Off.
 - **Grid**: the layout new tabs start with, and the attention grid.
+- **Accent color**: the focused pane's outline, the shell menu's keys, git
+  branches and drop targets, picked from 57 swatches out of the
+  Catppuccin, Nord, Dracula, Gruvbox, Solarized, Tokyo Night and Rose Pine
+  palettes (each at least 3:1 against a dark or a light terminal).
+  Catppuccin Blue by default; the same list as the macOS app, so an id
+  means the same color on both.
 - **Explain failures**: on/off, model server, model.
 - **Ghostty**: the config file in use (or where a new one would go), any
   error reading it, whether windows are restored, the options in it that

@@ -373,6 +373,11 @@ the app's defaults (`com.brettbergin.ghostgrid`) and applied immediately:
 - **Offer apps after choosing zsh** (the app menu).
 - **Gap between panes**: 0-24 pt.
 - **Animations**: Springy (default), Smooth (no overshoot), or Off.
+- **Accent color**: the focused pane's outline, its header and the shell
+  menu's keys, picked from 57 swatches out of the Catppuccin, Nord,
+  Dracula, Gruvbox, Solarized, Tokyo Night and Rose Pine palettes (each at
+  least 3:1 against a dark or a light terminal). Catppuccin Blue by
+  default; the Windows app offers the same list.
 - **Ghostty**: the config file in use, whether windows are restored
   (from `window-save-state`), whether libghostty is the local
   build (custom shaders on) or the published one, and Open / Reload.

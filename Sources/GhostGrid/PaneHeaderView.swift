@@ -115,6 +115,11 @@ final class PaneHeaderView: NSView {
         branchLabel.isHidden = branch == nil
     }
 
+    /// Redraws in the current colors (Settings > Accent color changed).
+    func refreshColors() {
+        restyle()
+    }
+
     private func restyle() {
         broadcastLabel.isHidden = !isBroadcasting
         if isBroadcasting {

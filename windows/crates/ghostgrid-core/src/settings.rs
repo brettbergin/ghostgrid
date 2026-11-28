@@ -39,6 +39,10 @@ fn grid() -> String {
 fn endpoint() -> String {
     "http://localhost:1234/v1".into()
 }
+/// Catppuccin Mocha blue, the accent ghostgrid always had.
+fn catppuccin_blue() -> String {
+    "catppuccin-blue".into()
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -94,6 +98,11 @@ pub struct Settings {
     /// When updates were last checked, in seconds since the Unix epoch.
     #[serde(default)]
     pub last_update_check: Option<f64>,
+    /// Settings > Accent color: an accent id ("family-name") from the list
+    /// both apps share (src/core/accent.ts, AccentColor.swift). Kept as
+    /// stored; the front end shows the default for ids it does not know.
+    #[serde(default = "catppuccin_blue")]
+    pub accent_color: String,
 }
 
 impl Default for Settings {
@@ -115,6 +124,7 @@ impl Default for Settings {
             model_name: String::new(),
             check_for_updates: true,
             last_update_check: None,
+            accent_color: catppuccin_blue(),
         }
     }
 }
@@ -156,6 +166,7 @@ impl Settings {
             model_name: field(&object, "modelName", d.model_name),
             check_for_updates: field(&object, "checkForUpdates", d.check_for_updates),
             last_update_check: field(&object, "lastUpdateCheck", d.last_update_check),
+            accent_color: field(&object, "accentColor", d.accent_color),
         };
         s.pane_gap = clamped_gap(object.get("paneGap").and_then(Value::as_f64));
         s.normalize();
@@ -170,6 +181,9 @@ impl Settings {
         }
         if !LAYOUTS.contains(&self.default_layout.as_str()) {
             self.default_layout = grid();
+        }
+        if self.accent_color.trim().is_empty() {
+            self.accent_color = catppuccin_blue();
         }
     }
 

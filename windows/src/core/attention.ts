@@ -73,3 +73,32 @@ export function attentionWeights(
   });
   return { tracks, cells };
 }
+
+/// How long after a resize output is not news: a shell redraws its prompt
+/// after a resize, and ConPTY repaints the whole screen. The macOS app uses
+/// the same second.
+export const RESIZE_REPAINT_SECONDS = 1;
+
+/// When a pane last printed something that counts, for the attention grid.
+/// Output arriving within RESIZE_REPAINT_SECONDS of a resize is a repaint,
+/// not news: counting it would let the attention grid's own moves keep a
+/// pane "active" and the panes would keep resizing themselves.
+export class OutputClock {
+  private printedAt: number | null = null;
+  private resizedAt = Number.NEGATIVE_INFINITY;
+
+  /// When the last output that counts arrived (ms since the epoch), or null.
+  get lastOutput(): number | null {
+    return this.printedAt;
+  }
+
+  /// The pane (or its terminal) changed size at `now` (ms).
+  resized(now: number): void {
+    this.resizedAt = now;
+  }
+
+  /// Output arrived at `now` (ms).
+  output(now: number): void {
+    if (now - this.resizedAt > RESIZE_REPAINT_SECONDS * 1000) this.printedAt = now;
+  }
+}

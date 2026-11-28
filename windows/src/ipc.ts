@@ -70,6 +70,8 @@ export interface Settings {
   modelName: string;
   checkForUpdates: boolean;
   lastUpdateCheck?: number | null;
+  /** An accent id from src/core/accent.ts ("catppuccin-blue"). */
+  accentColor: string;
 }
 
 export interface ShellChoice {
