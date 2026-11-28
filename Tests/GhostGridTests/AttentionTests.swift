@@ -5,27 +5,28 @@ import Foundation
 import Testing
 @testable import GhostGridCore
 
-/// Contract for the attention grid (PR 6): a pane that needs you (a bell, a
-/// notification, a finished background command: an agent waiting) or that
-/// just printed grows; panes quiet for a while shrink; the layout stays
-/// gentle and balanced when nothing stands out.
+/// Contract for the attention grid: only a pane that wants you (a bell, a
+/// notification, a command that finished while you looked elsewhere: an
+/// agent waiting) grows, until you focus it. Output, silence and focus move
+/// nothing, so the grid never shifts while you just look at it; the layout
+/// stays gentle and balanced when nothing stands out.
 struct AttentionTests {
-    let now = Date(timeIntervalSince1970: 1_000_000)
     let bounds = CGRect(x: 0, y: 0, width: 1200, height: 800)
 
-    func level(output secondsAgo: Double?, waiting: Bool = false, focused: Bool = false) -> AttentionLevel {
-        AttentionGrid.level(lastOutput: secondsAgo.map { now.addingTimeInterval(-$0) }, waiting: waiting,
-                            focused: focused, now: now)
+    func level(waiting: Bool = false, focused: Bool = false) -> AttentionLevel {
+        AttentionGrid.level(waiting: waiting, focused: focused)
     }
 
-    @Test func levelsFollowWhatThePaneIsDoing() {
-        #expect(level(output: 500, waiting: true) == .wanted, "an agent waiting for you")
-        #expect(level(output: 1) == .active, "fresh output")
-        #expect(level(output: 30) == .quiet)
-        #expect(level(output: 500) == .idle)
-        #expect(level(output: nil) == .idle)
-        #expect(level(output: 500, focused: true) == .active, "the pane you are in never shrinks")
-        #expect(level(output: 500, waiting: true, focused: true) == .active, "you are already there")
+    @Test func onlyAPaneThatWantsYouStandsOut() {
+        #expect(level(waiting: true) == .wanted, "an agent waiting for you")
+        #expect(level() == .quiet, "printing or silence moves nothing")
+        #expect(level(focused: true) == .quiet, "the pane you are in does not grow")
+        #expect(level(waiting: true, focused: true) == .quiet, "you are already there")
+    }
+
+    @Test func focusAloneKeepsTheGridBalanced() {
+        let levels = [level(focused: true), level(), level(), level()]
+        #expect(AttentionGrid.weights(for: levels, mode: .grid) == nil)
     }
 
     @Test func nothingStandingOutMeansBalanced() {

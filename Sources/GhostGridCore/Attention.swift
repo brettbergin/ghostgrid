@@ -1,6 +1,8 @@
 import Foundation
 
-/// How much a pane wants your eyes (attention grid).
+/// How much a pane wants your eyes (attention grid). The grid itself only
+/// gives panes `quiet` (everything) and `wanted`; ``AttentionGrid/weights``
+/// accepts every level.
 public enum AttentionLevel: Int, Comparable, Sendable {
     /// Nothing printed for a while: it gives up some room.
     case idle
@@ -24,21 +26,16 @@ public enum AttentionLevel: Int, Comparable, Sendable {
     }
 }
 
-/// The attention grid: panes that need you or just printed grow, panes
-/// quiet for a while shrink, by way of the same divider weights a drag sets.
+/// The attention grid: a pane that wants you grows, by way of the same
+/// divider weights a drag sets, until you focus it. Output, silence and
+/// focus move nothing, so the grid never shifts while you just look at it.
 public enum AttentionGrid {
-    /// Output this recent makes a pane active.
-    public static let fresh: TimeInterval = 4
-    /// No output for this long makes a pane idle.
-    public static let idleAfter: TimeInterval = 90
-
-    public static func level(lastOutput: Date?, waiting: Bool, focused: Bool, now: Date) -> AttentionLevel {
-        if focused { return .active }
-        if waiting { return .wanted }
-        guard let lastOutput else { return .idle }
-        let age = now.timeIntervalSince(lastOutput)
-        if age <= fresh { return .active }
-        return age < idleAfter ? .quiet : .idle
+    /// `wanted` while the pane waits for you (a bell, a notification, a
+    /// command that finished while you looked elsewhere) and you are
+    /// elsewhere; `quiet` otherwise. The pane you are in does not grow: you
+    /// are already there.
+    public static func level(waiting: Bool, focused: Bool) -> AttentionLevel {
+        waiting && !focused ? .wanted : .quiet
     }
 
     /// Weights for panes at `levels` (grid order), or nil when none stands

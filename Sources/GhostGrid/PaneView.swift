@@ -145,8 +145,6 @@ final class PaneView: NSView {
     /// Commands run in this pane, read from its output (commands as blocks).
     let blocks = CommandBlockStore()
     private var blocksPanel: NSHostingView<CommandBlocksView>?
-    /// When the shell last printed anything (attention grid).
-    private(set) var lastOutputAt: Date?
     /// Something here wants you (a bell, a notification, a command that
     /// finished while you looked away), until you focus the pane. Kept
     /// whether or not badges show it.
@@ -156,24 +154,9 @@ final class PaneView: NSView {
     /// needsYou changed: the grid re-weighs at once instead of on its tick.
     var onAttentionChange: ((PaneView) -> Void)?
 
-    /// When the pane last changed size. A shell redraws its prompt after a
-    /// resize; that is not news, and counting it would let the attention
-    /// grid's own moves keep the pane "active".
-    private var resizedAt = Date.distantPast
-
-    override func setFrameSize(_ newSize: NSSize) {
-        if newSize != frame.size { resizedAt = Date() }
-        super.setFrameSize(newSize)
-    }
-
-    private func outputArrived() {
-        let now = Date()
-        if now.timeIntervalSince(resizedAt) > 1 { lastOutputAt = now }
-    }
-
     /// How much this pane wants room right now (attention grid).
-    func attentionLevel(now: Date) -> AttentionLevel {
-        AttentionGrid.level(lastOutput: lastOutputAt, waiting: needsYou, focused: isFocusedPane, now: now)
+    func attentionLevel() -> AttentionLevel {
+        AttentionGrid.level(waiting: needsYou, focused: isFocusedPane)
     }
 
     private var explainPanel: ExplainPanelView?
@@ -462,7 +445,6 @@ final class PaneView: NSView {
         client.onOutput = { [weak self] data in
             host.receive(data)
             self?.blocks.feed(data)
-            self?.outputArrived()
         }
         client.onExit = { [weak self] code in
             guard let self else { return }

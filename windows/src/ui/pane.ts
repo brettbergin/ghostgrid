@@ -9,7 +9,6 @@ import { SearchAddon } from "@xterm/addon-search";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
-import { OutputClock } from "../core/attention";
 import { activityLabel, forFinishedCommand, type PaneActivity } from "../core/paneActivity";
 import { api, Channel, type ExplainUpdate, type LaunchApp, type PaneEvent, type SavedPane, type Settings, type ShellChoice, type TerminalConfig } from "../ipc";
 import { ChoiceMenu } from "./choiceMenu";
@@ -73,8 +72,6 @@ export class PaneView {
   title = "";
   running = false;
   local = false;
-  /** Output that counts for the attention grid (not repaints after a resize). */
-  private outputClock = new OutputClock();
   /** Wants you: a bell, a notification, a command that finished while you
    * looked elsewhere. Cleared when you focus the pane. */
   waiting = false;
@@ -142,14 +139,8 @@ export class PaneView {
   }
 
   /** The terminal's final size: it takes it once, the grid scales it. */
-  /** When the shell last printed something that counts (attention grid). */
-  get lastOutput(): number | null {
-    return this.outputClock.lastOutput;
-  }
-
   setContentSize(width: number, height: number) {
     const h = Math.max(0, height - this.headerHeight());
-    if (width !== this.contentSize.width || h !== this.contentSize.height) this.outputClock.resized(Date.now());
     this.contentSize = { width, height: h };
     // Ghostty's window padding sits around the terminal, not inside the
     // element FitAddon measures.
@@ -293,8 +284,6 @@ export class PaneView {
       if (this.sessionId) void api.paneInputBytes(this.sessionId, Array.from(data, (c) => c.charCodeAt(0) & 0xff));
     });
     term.onResize(({ cols, rows }) => {
-      // The shell and ConPTY repaint for the new size: not news.
-      this.outputClock.resized(Date.now());
       if (this.sessionId) void api.paneResize(this.sessionId, cols, rows, Math.round(this.contentSize.width), Math.round(this.contentSize.height));
     });
     term.onBell(() => this.bell());
@@ -332,8 +321,6 @@ export class PaneView {
         return;
       }
       this.sessionId = opened.sessionId;
-      // A kept shell's replay of its earlier screen is not news either.
-      this.outputClock.resized(Date.now());
       // Sizes set while the shell was starting (a restored tab's first
       // layout) were not sent yet.
       void api.paneResize(opened.sessionId, term.cols, term.rows, Math.round(this.contentSize.width), Math.round(this.contentSize.height));
@@ -353,7 +340,6 @@ export class PaneView {
   private output(buffer: ArrayBuffer | Uint8Array | number[]) {
     const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer as ArrayBuffer);
     this.term?.write(bytes);
-    this.outputClock.output(Date.now());
   }
 
   /** The shell's first prompt: type the app picked from the menu there, so
@@ -373,13 +359,14 @@ export class PaneView {
         break;
       case "commandFinished": {
         const looked = this.hostApi.isLookedAt(this);
-        if (this.hostApi.settings().showActivityBadges && event.seconds !== null) {
-          const badge = forFinishedCommand(event.exitCode, event.seconds, looked);
-          if (badge) {
-            this.setActivity(badge);
-            this.waiting = true;
-            this.hostApi.attention(this);
-          }
+        // A long command that finished while you looked elsewhere wants
+        // you (the attention grid grows its pane) whether or not badges
+        // show it, as on macOS.
+        const finished = event.seconds === null ? null : forFinishedCommand(event.exitCode, event.seconds, looked);
+        if (finished) {
+          if (this.hostApi.settings().showActivityBadges) this.setActivity(finished);
+          this.waiting = true;
+          this.hostApi.attention(this);
         }
         if ((event.exitCode ?? 0) !== 0) this.lastFailure = event.block;
         if (looked && (event.exitCode ?? 0) !== 0 && this.hostApi.settings().explainFailures && event.command?.trim()) {

@@ -161,7 +161,7 @@ final class GridView: NSView {
         guard settings.attentionGrid, isShowing, !attentionPaused, zoomed == nil, dragging == nil, resizing == nil,
               panes.count > 1
         else { return }
-        let levels = panes.map { $0.attentionLevel(now: Date()) }
+        let levels = panes.map { $0.attentionLevel() }
         guard levels != lastLevels else { return }
         lastLevels = levels
         let new = AttentionGrid.weights(for: levels, mode: mode, rows: rows)

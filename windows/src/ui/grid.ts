@@ -12,6 +12,7 @@ import { drag as dragWeights, frames as layoutFrames, indexAt, layoutFromStored,
 import type { TabColor } from "../core/tabs";
 import { isTabColor } from "../core/tabs";
 import type { SavedTab } from "../ipc";
+import { debug, debugEnabled } from "./debug";
 import { h } from "./dom";
 import { PaneView, type PaneHost, type StartSpec } from "./pane";
 
@@ -77,7 +78,10 @@ export class TabGrid {
   constructor(private host: GridHost, defaultLayout: string) {
     this.mode = layoutFromStored(defaultLayout);
     this.el = h("div", { class: "grid" });
-    this.resizeObserver = new ResizeObserver(() => this.layout(false));
+    this.resizeObserver = new ResizeObserver(() => {
+      debug(`grid resize-observer ${this.el.clientWidth}x${this.el.clientHeight}`);
+      this.layout(false);
+    });
     this.resizeObserver.observe(this.el);
   }
 
@@ -291,6 +295,10 @@ export class TabGrid {
       const full: Rect = { x: gap, y: gap, width: bounds.width - gap * 2, height: bounds.height - gap * 2 };
       to = to.map((frame, i) => (i === this.zoomed ? full : frame));
     }
+    if (debugEnabled()) {
+      const moved = to.some((f, i) => !this.shown[i] || Math.abs(f.width - this.shown[i].width) > 0.5 || Math.abs(f.height - this.shown[i].height) > 0.5);
+      if (moved) debug(`grid layout animated=${animated} sizes=${to.map((f) => `${Math.round(f.width)}x${Math.round(f.height)}`).join(",")}`);
+    }
     this.panes.forEach((pane, i) => {
       pane.el.classList.toggle("zoom-hidden", this.zoomed !== null && i !== this.zoomed);
       pane.setContentSize(to[i].width, to[i].height);
@@ -462,7 +470,7 @@ export class TabGrid {
 
   /** Grows panes that want you or just printed, shrinks idle ones; moves
    * only when some pane's level changed, on a soft ease. */
-  tickAttention(now: number) {
+  tickAttention() {
     if (!this.host.attentionEnabled() || this.attentionPaused || this.weights || this.zoomed !== null || this.panes.length < 2) {
       if (this.attention && !this.host.attentionEnabled()) {
         this.attention = null;
@@ -470,9 +478,10 @@ export class TabGrid {
       }
       return;
     }
-    const levels = this.panes.map((pane, i) => attentionLevel({ lastOutput: pane.lastOutput, waiting: pane.waiting, focused: i === this.focused, now }));
+    const levels = this.panes.map((pane, i) => attentionLevel({ waiting: pane.waiting, focused: i === this.focused }));
     const next = attentionWeights(levels, this.mode, this.rows);
     if (sameWeights(next, this.attention)) return;
+    debug(`attention levels=${levels.join(",")} focused=${this.focused} waiting=${this.panes.map((p) => (p.waiting ? 1 : 0)).join("")}`);
     this.attention = next;
     this.layout(true, new Set(), SOFT, 0.6);
   }
