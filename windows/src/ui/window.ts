@@ -10,6 +10,7 @@ import { activityFailed, activityLabel } from "../core/paneActivity";
 import { normalizedTabName, TabStrip, tabBadgeSince, tabColors, tabColorTitle, tabTitle, TAB_COLORS } from "../core/tabs";
 import { api, on, type InitData, type SavedPane, type SavedTab, type SavedWindow, type Settings, type ShellChoice, type TerminalConfig } from "../ipc";
 import { BlocksPanel } from "./blocks";
+import { enableDebug } from "./debug";
 import { debounce, h, ICONS, svgIcon } from "./dom";
 import { TabGrid, type GridHost } from "./grid";
 import { closeMenus, showMenu, type MenuItem } from "./menu";
@@ -37,6 +38,7 @@ export class WindowController implements GridHost {
 
   constructor(private root: HTMLElement, private data: InitData) {
     this.settings = data.settings;
+    enableDebug(data.debug);
     this.config = data.config;
     this.shellList = data.shells;
     applyChrome(this.config.settings);
@@ -620,8 +622,7 @@ export class WindowController implements GridHost {
   }
 
   private tickAttention() {
-    const now = Date.now();
-    for (const grid of this.tabs.tabs) grid.tickAttention(now);
+    for (const grid of this.tabs.tabs) grid.tickAttention();
   }
 
   /** Redraws the tab bar and title and schedules a save. */

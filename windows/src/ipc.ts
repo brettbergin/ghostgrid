@@ -124,6 +124,8 @@ export interface InitData {
   version: string;
   home: string;
   updatesConfigured: boolean;
+  /** GHOSTGRID_DEBUG was set: log relayouts to logs\ui.log. */
+  debug: boolean;
   osBuild: number;
 }
 
@@ -202,6 +204,7 @@ export const api = {
   transfer: (target: string, kind: "tab" | "pane", payload: SavedTab | SavedPane, index: number) =>
     invoke<void>("transfer", { target, kind, payload, index }),
   notify: (title: string, body: string) => invoke<void>("notify", { title, body }),
+  debugLog: (line: string) => invoke<void>("debug_log", { line }),
   installGg: () => invoke<string>("install_gg"),
   checkUpdate: () => invoke<{ version: string; notes: string | null } | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),

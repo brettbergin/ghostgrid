@@ -1,7 +1,8 @@
-// Port of AttentionTests: a pane that needs you (a bell, a notification, a
-// finished background command: an agent waiting) or that just printed
-// grows; panes quiet for a while shrink; the layout stays gentle and
-// balanced when nothing stands out.
+// Port of AttentionTests: only a pane that wants you (a bell, a
+// notification, a command that finished while you looked elsewhere: an
+// agent waiting) grows, until you focus it. Output, silence and focus move
+// nothing, so the grid never shifts while you just look at it; the layout
+// stays gentle and balanced when nothing stands out.
 import { describe, expect, it } from "vitest";
 import {
   ATTENTION_WEIGHT,
@@ -9,18 +10,15 @@ import {
   attentionLevels,
   attentionWeights,
   compareAttention,
-  FRESH_SECONDS,
-  IDLE_AFTER_SECONDS,
   type AttentionLevel,
 } from "../src/core/attention";
 import { frames, type LayoutMode } from "../src/core/gridLayout";
 import type { Rect } from "../src/core/geometry";
 
-const now = 1_000_000_000; // ms
 const bounds: Rect = { x: 0, y: 0, width: 1200, height: 800 };
 
-function level(secondsAgo: number | null, waiting = false, focused = false): AttentionLevel {
-  return attentionLevel({ lastOutput: secondsAgo === null ? null : now - secondsAgo * 1000, waiting, focused, now });
+function level(waiting = false, focused = false): AttentionLevel {
+  return attentionLevel({ waiting, focused });
 }
 
 function laid(levels: AttentionLevel[], mode: LayoutMode): Rect[] {
@@ -29,8 +27,6 @@ function laid(levels: AttentionLevel[], mode: LayoutMode): Rect[] {
 
 describe("Attention", () => {
   it("has its constants and order", () => {
-    expect(FRESH_SECONDS).toBe(4);
-    expect(IDLE_AFTER_SECONDS).toBe(90);
     expect(attentionLevels).toEqual(["idle", "quiet", "active", "wanted"]);
     expect(ATTENTION_WEIGHT).toEqual({ idle: 0.7, quiet: 1, active: 1.35, wanted: 1.7 });
     expect(compareAttention("idle", "wanted")).toBeLessThan(0);
@@ -38,21 +34,15 @@ describe("Attention", () => {
     expect(compareAttention("quiet", "quiet")).toBe(0);
   });
 
-  it("follows what the pane is doing", () => {
-    expect(level(500, true)).toBe("wanted"); // an agent waiting for you
-    expect(level(1)).toBe("active"); // fresh output
-    expect(level(30)).toBe("quiet");
-    expect(level(500)).toBe("idle");
-    expect(level(null)).toBe("idle");
-    expect(level(500, false, true)).toBe("active"); // the pane you are in never shrinks
-    expect(level(500, true, true)).toBe("active"); // you are already there
+  it("lets only a pane that wants you stand out", () => {
+    expect(level(true)).toBe("wanted"); // an agent waiting for you
+    expect(level()).toBe("quiet"); // printing or silence moves nothing
+    expect(level(false, true)).toBe("quiet"); // the pane you are in does not grow
+    expect(level(true, true)).toBe("quiet"); // you are already there
   });
 
-  it("puts the boundaries where the Swift does", () => {
-    expect(level(4)).toBe("active");
-    expect(level(4.001)).toBe("quiet");
-    expect(level(89.999)).toBe("quiet");
-    expect(level(90)).toBe("idle");
+  it("keeps the grid balanced for focus alone", () => {
+    expect(attentionWeights([level(false, true), level(), level(), level()], "grid")).toBeNull();
   });
 
   it("is balanced when nothing stands out", () => {

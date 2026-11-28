@@ -417,15 +417,16 @@ saved with the session; new windows use Settings > Grid > New windows use.
 
 ## Attention grid
 
-The grid leans toward whatever needs you. A pane that is waiting for you
-(a bell, a desktop notification such as an agent asking for input, or a
-command that finished while you looked elsewhere) grows the most; a pane
-printing right now, and the pane you are in, grow a little; a pane with no
-output for 90 seconds shrinks. When nothing stands out the grid stays
-balanced. Changes are gentle: sizes move by small factors on a soft
-0.6 s ease, and only when some pane's state changes.
+The grid leans toward a pane that is waiting for you: a bell, a desktop
+notification such as an agent asking for input, or a command that ran 5 s
+or more and finished while you looked elsewhere. That pane grows (its row
+and its neighbours give a little way) until you focus it. Nothing else
+moves panes: the pane you are in, what panes print and how long they have
+been quiet leave the grid as it is, so it never shifts while you are just
+looking at it. When nothing waits the grid stays balanced. Changes are
+gentle: a soft 0.6 s ease, and only when a pane starts or stops waiting.
 
-- A pane stops "needing you" once you focus it.
+- A pane stops waiting for you once you focus it.
 - Dragging a divider pauses the attention grid in that window, so your
   sizes stay; Pane > Equalize Panes (Cmd+Ctrl+=) resumes it.
 - Pane > Attention Grid (Cmd+Ctrl+A), or Settings > Grid, turns it off.

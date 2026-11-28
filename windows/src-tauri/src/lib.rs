@@ -241,6 +241,27 @@ struct InitData {
     updates_configured: bool,
     /// For xterm.js's ConPTY handling (reflow differs by Windows build).
     os_build: u32,
+    /// GHOSTGRID_DEBUG is set: the web view logs relayouts (debug_log).
+    debug: bool,
+}
+
+fn debugging() -> bool {
+    std::env::var_os("GHOSTGRID_DEBUG").is_some_and(|v| !v.is_empty())
+}
+
+/// One line for `%LOCALAPPDATA%\ghostgrid\logs\ui.log`, only while
+/// GHOSTGRID_DEBUG is set (diagnosing panes that move on their own, say).
+#[tauri::command]
+fn debug_log(window: WebviewWindow, line: String) {
+    if !debugging() {
+        return;
+    }
+    use std::io::Write;
+    let _ = std::fs::create_dir_all(paths::logs_dir());
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(paths::logs_dir().join("ui.log")) {
+        let millis = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        let _ = writeln!(file, "{millis} {} {line}", window.label());
+    }
 }
 
 fn resolve_shells() -> Vec<ShellChoice> {
@@ -262,6 +283,7 @@ fn window_init(window: WebviewWindow, state: State) -> InitData {
         home: paths::home().display().to_string(),
         updates_configured: updates::configured(),
         os_build: platform::os_build(),
+        debug: debugging(),
     }
 }
 
@@ -617,6 +639,7 @@ pub fn run() {
             transfer,
             notify,
             install_gg,
+            debug_log,
             check_update,
             install_update,
         ])
