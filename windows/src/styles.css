@@ -124,6 +124,7 @@ button { font: inherit; color: inherit; }
 .pane-flash { position: absolute; inset: 0; border-radius: 8px; pointer-events: none; box-shadow: inset 0 0 0 2px var(--peach); opacity: 0; }
 .pane.flash .pane-flash { animation: flash 0.5s ease-out; }
 .pane.landed .pane-flash { box-shadow: inset 0 0 0 2px var(--accent); animation: flash 0.45s ease-out; }
+.pane.drop-target .pane-flash { box-shadow: inset 0 0 0 2px var(--accent); opacity: 0.6; }
 @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
 
 .badge { font-size: 11px; padding: 0 6px; border-radius: 8px; line-height: 16px; }
@@ -222,6 +223,17 @@ button { font: inherit; color: inherit; }
   font: inherit; color: var(--fg); background: var(--chrome-raised); border: 1px solid var(--faint); border-radius: 4px; padding: 3px 6px; min-width: 240px;
 }
 .launcher-row { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+.accent-family { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
+.accent-swatches { display: flex; flex-wrap: wrap; gap: 4px; }
+.accent-swatch {
+  width: 24px; height: 24px; border-radius: 50%; padding: 0; cursor: default;
+  background: var(--swatch); border: 2px solid transparent; background-clip: padding-box;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.accent-swatch:hover { transform: scale(1.12); }
+.accent-swatch.selected { border-color: var(--fg); }
+.accent-swatch:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.accent-current { width: 12px; height: 12px; border-radius: 50%; background: var(--swatch); }
 .launcher-row input { min-width: 0; flex: 1; }
 .launcher-row input:first-of-type { flex: 0 0 110px; }
 code { font-family: var(--font-mono); }

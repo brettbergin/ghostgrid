@@ -16,7 +16,7 @@ import { closeMenus, showMenu, type MenuItem } from "./menu";
 import type { PaneHost, PaneView, StartSpec } from "./pane";
 import { SettingsPanel } from "./settings";
 import { TabBar } from "./tabBar";
-import { applyChrome } from "./theme";
+import { applyAccent, applyChrome } from "./theme";
 
 const appWindow = getCurrentWebviewWindow();
 
@@ -40,6 +40,7 @@ export class WindowController implements GridHost {
     this.config = data.config;
     this.shellList = data.shells;
     applyChrome(this.config.settings);
+    applyAccent(this.settings.accentColor);
 
     this.tabBar = new TabBar({
       select: (i) => this.selectTab(i),
@@ -592,6 +593,7 @@ export class WindowController implements GridHost {
 
   private applySettings(settings: Settings) {
     this.settings = settings;
+    applyAccent(settings.accentColor);
     for (const grid of this.tabs.tabs) grid.applySettings();
     this.settingsPanel?.update(settings);
     this.refresh();

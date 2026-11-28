@@ -85,6 +85,12 @@ final class GhostGridSettings: ObservableObject {
         didSet { save(attentionGrid, "attentionGrid") }
     }
 
+    /// The highlight for the focused pane, drop targets and menu keys
+    /// (Settings > Accent color), stored by id.
+    @Published var accent: AccentColor {
+        didSet { save(accent.id, "accentColor") }
+    }
+
     private init() {
         newPaneUsesLastShell = defaults.object(forKey: "newPaneUsesLastShell") as? Bool ?? true
         offerAppsAfterZsh = defaults.object(forKey: "offerAppsAfterZsh") as? Bool ?? true
@@ -100,6 +106,7 @@ final class GhostGridSettings: ObservableObject {
         attentionGrid = defaults.object(forKey: "attentionGrid") as? Bool ?? true
         modelEndpoint = defaults.string(forKey: "modelEndpoint") ?? "http://localhost:1234/v1"
         modelName = defaults.string(forKey: "modelName") ?? ""
+        accent = AccentColor(stored: defaults.string(forKey: "accentColor"))
     }
 
     private func save(_ value: Any?, _ key: String) {
@@ -159,6 +166,8 @@ struct SettingsView: View {
             }
 
             LauncherSettingsSection(settings: settings)
+
+            AccentColorSection(settings: settings)
 
             Section {
                 Toggle("Explain a failed command right away", isOn: $settings.explainFailures)
@@ -248,6 +257,76 @@ struct SettingsView: View {
         // A fixed starting size: the form scrolls, since the launcher list
         // can make it taller than the screen.
         .frame(minWidth: 540, idealWidth: 560, minHeight: 420, idealHeight: 720)
+    }
+}
+
+extension AccentColor {
+    var nsColor: NSColor {
+        let (red, green, blue) = components
+        return NSColor(srgbRed: red, green: green, blue: blue, alpha: 1)
+    }
+
+    var color: Color { Color(nsColor: nsColor) }
+
+    /// "Catppuccin Blue".
+    var title: String { "\(family.title) \(name)" }
+}
+
+/// Settings > Accent color: about fifty swatches from the palettes
+/// terminals are themed with, by palette. A pick recolors every pane's
+/// focus outline, header and menu keys at once.
+struct AccentColorSection: View {
+    @ObservedObject var settings: GhostGridSettings
+    private let columns = [GridItem(.adaptive(minimum: 26, maximum: 26), spacing: 4, alignment: .leading)]
+
+    var body: some View {
+        Section {
+            LabeledContent("Accent") {
+                HStack(spacing: 6) {
+                    Circle().fill(settings.accent.color).frame(width: 12, height: 12)
+                    Text(settings.accent.title).foregroundStyle(.secondary)
+                }
+            }
+            ForEach(AccentColor.Family.allCases, id: \.self) { family in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(family.title).font(.caption).foregroundStyle(.secondary)
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 4) {
+                        ForEach(AccentColor.all.filter { $0.family == family }) { accent in
+                            swatch(accent)
+                        }
+                    }
+                }
+            }
+            Button("Reset to Catppuccin Blue") { settings.accent = .standard }
+                .disabled(settings.accent == .standard)
+        } header: {
+            Text("Accent color")
+        } footer: {
+            Text("The focused pane's outline, its header and the shell menu's keys use this color. Each one stays legible on dark and light terminal backgrounds. Terminal colors themselves come from your Ghostty config.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func swatch(_ accent: AccentColor) -> some View {
+        let selected = settings.accent == accent
+        return Button {
+            settings.accent = accent
+        } label: {
+            ZStack {
+                Circle()
+                    .strokeBorder(Color.primary, lineWidth: 2)
+                    .opacity(selected ? 1 : 0)
+                Circle()
+                    .fill(accent.color)
+                    .padding(4)
+            }
+            .frame(width: 26, height: 26)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(accent.title)
+        .accessibilityLabel(accent.title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

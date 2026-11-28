@@ -1,6 +1,7 @@
 // ghostgrid's own options (Ctrl+,), saved in %APPDATA%\ghostgrid and
 // applied at once in every window. Everything about how terminals look
 // stays in the Ghostty config, which this only points at.
+import { ACCENT_COLORS, ACCENT_FAMILIES, DEFAULT_ACCENT, accentFromStored } from "../core/accent";
 import { animationStyles, animationTitle } from "../core/animation";
 import { layoutModes, layoutTitle } from "../core/gridLayout";
 import { api, type InitData, type LauncherEntry, type Settings, type TerminalConfig } from "../ipc";
@@ -99,6 +100,7 @@ export class SettingsPanel {
         this.toggle("Keep shells running after quitting", "keepShellsRunning", "They come back, with their output, when ghostgrid opens again."),
       ),
       this.section("PowerShell app launcher", this.toggle("Offer apps after choosing PowerShell", "offerAppsAfterShell"), this.launcherEditor()),
+      this.section("Accent color", ...this.accentPicker()),
       this.section(
         "Panes",
         this.toggle("Pane headers (shell, folder, git branch)", "showPaneHeaders"),
@@ -132,6 +134,61 @@ export class SettingsPanel {
         h("div", { class: "setting setting-help", text: `ghostgrid ${this.data.version}` }),
       ),
     );
+  }
+
+  /** About fifty swatches from the palettes terminals are themed with, by
+   * palette. A pick recolors every window's focus outlines, headers and menu
+   * keys at once. */
+  private accentPicker(): HTMLElement[] {
+    const current = accentFromStored(this.settings.accentColor);
+    const familyTitle = (id: string) => ACCENT_FAMILIES.find((f) => f.id === id)?.title ?? id;
+    const rows = ACCENT_FAMILIES.map((family) =>
+      h(
+        "div",
+        { class: "accent-family" },
+        h("span", { class: "setting-label", text: family.title }),
+        h(
+          "div",
+          { class: "accent-swatches", role: "radiogroup", "aria-label": `${family.title} accents` },
+          ...ACCENT_COLORS.filter((c) => c.family === family.id).map((color) => {
+            const title = `${family.title} ${color.name}`;
+            const swatch = h("button", {
+              class: "accent-swatch" + (color.id === current.id ? " selected" : ""),
+              style: `--swatch:${color.hex}`,
+              title: `${title} (${color.hex})`,
+              role: "radio",
+              "aria-checked": color.id === current.id ? "true" : "false",
+              "aria-label": title,
+            });
+            swatch.addEventListener("click", () => {
+              this.set({ accentColor: color.id });
+              this.render();
+            });
+            return swatch;
+          }),
+        ),
+      ),
+    );
+    return [
+      h(
+        "div",
+        { class: "setting" },
+        h("span", { class: "setting-label", text: "Accent" }),
+        h("span", { class: "accent-current", style: `--swatch:${current.hex}` }),
+        h("span", { text: `${familyTitle(current.family)} ${current.name}` }),
+        h("button", {
+          class: "panel-button",
+          text: "Reset to Catppuccin Blue",
+          disabled: current.id === DEFAULT_ACCENT.id,
+          onclick: () => {
+            this.set({ accentColor: DEFAULT_ACCENT.id });
+            this.render();
+          },
+        }),
+      ),
+      ...rows,
+      h("div", { class: "setting setting-help", text: "The focused pane's outline, the shell menu's keys, git branches and drop targets use this color. Each stays legible on dark and light terminal backgrounds; terminal colors themselves come from your Ghostty config." }),
+    ];
   }
 
   private ggButton(): HTMLElement {

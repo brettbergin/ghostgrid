@@ -664,6 +664,9 @@ final class PaneView: NSView {
 
     @objc private func settingsChanged() {
         applyChromeSettings()
+        // The accent color may have changed.
+        restyleBorder()
+        header?.refreshColors()
     }
 
     /// Adds or removes the header and corner badge to match Settings.
@@ -1072,7 +1075,9 @@ extension PaneView: TerminalSurfaceTitleDelegate, TerminalSurfacePwdDelegate, Te
 
 /// Catppuccin Mocha accents, matching the dotfiles rice.
 enum Palette {
-    static let focus = NSColor(srgbRed: 0x89 / 255, green: 0xB4 / 255, blue: 0xFA / 255, alpha: 1)  // blue
+    /// The accent (Settings > Accent color; Catppuccin blue by default):
+    /// the focused pane's outline, header and menu keys.
+    @MainActor static var focus: NSColor { GhostGridSettings.shared.accent.nsColor }
     static let success = NSColor(srgbRed: 0xA6 / 255, green: 0xE3 / 255, blue: 0xA1 / 255, alpha: 1) // green
     static let failure = NSColor(srgbRed: 0xF3 / 255, green: 0x8B / 255, blue: 0xA8 / 255, alpha: 1) // red
     static let bell = NSColor(srgbRed: 0xFA / 255, green: 0xB3 / 255, blue: 0x87 / 255, alpha: 1)   // peach

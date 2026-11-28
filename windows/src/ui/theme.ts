@@ -3,6 +3,7 @@
 // the chrome (tab bar, headers, menus) follows its background and
 // foreground so the window reads as one surface.
 import type { ITerminalOptions, ITheme } from "@xterm/xterm";
+import { accentFromStored } from "../core/accent";
 import type { TerminalSettings, Theme } from "../ipc";
 
 const ANSI = [
@@ -78,6 +79,13 @@ export function mix(a: string, b: string, amount: number): string {
   };
   const [x, y] = [parse(a), parse(b)];
   return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * amount).toString(16).padStart(2, "0")).join("");
+}
+
+/** Sets the accent (Settings > Accent color): the focused pane's outline,
+ * menu keys, branch names, drop targets, the landing flash. Unknown ids get
+ * the default blue. */
+export function applyAccent(id: string | null | undefined): void {
+  document.documentElement.style.setProperty("--accent", accentFromStored(id).hex);
 }
 
 /** Sets the chrome's CSS variables from the terminal theme. */
