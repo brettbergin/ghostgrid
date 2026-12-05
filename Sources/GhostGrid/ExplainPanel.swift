@@ -79,7 +79,7 @@ enum LocalModel {
            (response as? HTTPURLResponse)?.statusCode == 200,
            String(decoding: data, as: UTF8.self).contains("\"models\"") {
             guard let model = ModelChoice.pick(lmStudio: data) else {
-                throw Failure(message: "LM Studio has no chat model loaded; load one, or name one in Settings > Explain failures")
+                throw Failure(message: "LM Studio has no chat model loaded; load one, or name one in Settings > LLM integration")
             }
             return model
         }
@@ -196,7 +196,7 @@ struct ExplainContent: View {
             }
             switch model.status {
             case let .failed(message):
-                Text("Could not explain it: \(message). Start LM Studio's local server, or set the endpoint and model in Settings > Explain failures.")
+                Text("Could not explain it: \(message). Start LM Studio's local server, or set the endpoint and model in Settings > LLM integration.")
                     .font(.system(size: 12))
                     .foregroundStyle(Color(nsColor: Palette.failure))
                     .fixedSize(horizontal: false, vertical: true)

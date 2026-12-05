@@ -227,6 +227,8 @@ button { font: inherit; color: inherit; }
 .setting.error { color: var(--red); }
 .setting-label { min-width: 210px; color: var(--muted); }
 .setting-help { color: var(--faint); }
+.setting-sub { padding-left: 24px; }
+.setting.disabled { opacity: 0.5; }
 .setting-value { color: var(--muted); }
 .setting input[type="text"], .setting select, .launcher-row input {
   font: inherit; color: var(--fg); background: var(--chrome-raised); border: 1px solid var(--faint); border-radius: 4px; padding: 3px 6px; min-width: 240px;

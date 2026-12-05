@@ -383,7 +383,7 @@ export class PaneView {
           this.hostApi.attention(this);
         }
         if ((event.exitCode ?? 0) !== 0) this.lastFailure = event.block;
-        if (looked && (event.exitCode ?? 0) !== 0 && this.hostApi.settings().explainFailures && event.command?.trim()) {
+        if (looked && (event.exitCode ?? 0) !== 0 && this.hostApi.settings().llmEnabled && this.hostApi.settings().explainFailures && event.command?.trim()) {
           this.explain(event.block, false);
         }
         this.refreshHeaderInfo();
@@ -518,6 +518,7 @@ export class PaneView {
    * fix); the automatic panel never does, so a reflexive Return still goes
    * to the shell. */
   explainLast() {
+    if (!this.hostApi.settings().llmEnabled) return;
     if (this.explainEl) {
       this.explainEl.focus();
       return;
@@ -526,10 +527,12 @@ export class PaneView {
   }
 
   /** Right-click > Explain This: what the selected text means. Only while
-   * Settings > Explain failures is on (the item is greyed out otherwise). */
+   * LLM integration and its Explain This toggle are on (the item is greyed
+   * out otherwise). */
   explainSelection() {
     const text = this.term?.getSelection() ?? "";
-    if (!this.hostApi.settings().explainFailures || !text.trim()) return;
+    const settings = this.hostApi.settings();
+    if (!settings.llmEnabled || !settings.explainSelection || !text.trim()) return;
     this.showExplain("Explain this", true, (id, channel) => api.explainSelection(id, text, channel));
   }
 

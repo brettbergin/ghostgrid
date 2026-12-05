@@ -65,10 +65,22 @@ final class GhostGridSettings: ObservableObject {
         didSet { save(keepShellsRunning, "keepShellsRunning") }
     }
 
-    /// Explain a failed command in the focused pane as soon as it fails.
-    /// Off unless turned on: it sends output to a model server.
+    /// LLM integration: every feature that asks the model server (explain
+    /// failures, Explain This, Explain Last Failure). Off unless turned
+    /// on: they send terminal text to a model server.
+    @Published var llmEnabled: Bool {
+        didSet { save(llmEnabled, "llmEnabled") }
+    }
+
+    /// With llmEnabled: explain a failed command in the focused pane as
+    /// soon as it fails.
     @Published var explainFailures: Bool {
         didSet { save(explainFailures, "explainFailures") }
+    }
+
+    /// With llmEnabled: right-click > Explain This on selected text.
+    @Published var explainSelection: Bool {
+        didSet { save(explainSelection, "explainSelection") }
     }
 
     /// The local model server (OpenAI-style API; LM Studio's by default).
@@ -103,7 +115,18 @@ final class GhostGridSettings: ObservableObject {
         launcherEntries = LaunchCatalog.decode(defaults.data(forKey: "launcherEntries"))
         showActivityBadges = defaults.object(forKey: "showActivityBadges") as? Bool ?? true
         keepShellsRunning = defaults.object(forKey: "keepShellsRunning") as? Bool ?? true
-        explainFailures = defaults.object(forKey: "explainFailures") as? Bool ?? false
+        if let stored = defaults.object(forKey: "llmEnabled") as? Bool {
+            llmEnabled = stored
+            explainFailures = defaults.object(forKey: "explainFailures") as? Bool ?? true
+        } else {
+            // Before the master switch, explainFailures was the only one:
+            // it becomes LLM integration, and its sub-toggles start on.
+            llmEnabled = defaults.object(forKey: "explainFailures") as? Bool ?? false
+            explainFailures = true
+            defaults.set(llmEnabled, forKey: "llmEnabled")
+            defaults.set(true, forKey: "explainFailures")
+        }
+        explainSelection = defaults.object(forKey: "explainSelection") as? Bool ?? true
         attentionGrid = defaults.object(forKey: "attentionGrid") as? Bool ?? true
         modelEndpoint = defaults.string(forKey: "modelEndpoint") ?? "http://localhost:1234/v1"
         modelName = defaults.string(forKey: "modelName") ?? ""
@@ -171,13 +194,19 @@ struct SettingsView: View {
             AccentColorSection(settings: settings)
 
             Section {
-                Toggle("Explain a failed command right away", isOn: $settings.explainFailures)
+                Toggle("Use a local model (LLM integration)", isOn: $settings.llmEnabled)
+                Group {
+                    Toggle("Explain a failed command right away", isOn: $settings.explainFailures)
+                    Toggle("Explain This in the right-click menu for selected text", isOn: $settings.explainSelection)
+                }
+                .padding(.leading, 18)
+                .disabled(!settings.llmEnabled)
                 TextField("Model server", text: $settings.modelEndpoint, prompt: Text("http://localhost:1234/v1"))
                 TextField("Model", text: $settings.modelName, prompt: Text("first loaded model"))
             } header: {
-                Text("Explain failures")
+                Text("LLM integration")
             } footer: {
-                Text("When a command fails in the pane you are working in, its command line and the end of its output go to this model server, and a panel says why it failed and suggests a fix. Pane > Explain Last Failure (Cmd+Shift+E) does it on demand and focuses the panel: Return runs the fix, Escape dismisses. The default is LM Studio's local server; output only leaves this Mac if you point it at another machine.")
+                Text("Off: nothing goes to a model server. On: when a command fails in the pane you are working in, its command line and the end of its output go to this model server, and a panel says why it failed and suggests a fix. Pane > Explain Last Failure (Cmd+Shift+E) does it on demand and focuses the panel: Return runs the fix, Escape dismisses. Right-click selected text > Explain This asks what it means. The default is LM Studio's local server; output only leaves this Mac if you point it at another machine.")
                     .foregroundStyle(.secondary)
             }
 

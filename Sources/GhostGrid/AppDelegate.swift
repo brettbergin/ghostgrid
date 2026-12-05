@@ -291,6 +291,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     /// Checks the current window's layout in the Layout menu.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(explainLastFailure(_:)) {
+            return GhostGridSettings.shared.llmEnabled
+        }
         if item.action == #selector(checkForUpdates(_:)) {
             return updater.updater.canCheckForUpdates
         }

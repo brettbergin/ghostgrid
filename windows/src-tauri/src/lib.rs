@@ -398,6 +398,9 @@ fn pane_info(cwd: String) -> PaneInfo {
 
 #[tauri::command]
 fn explain_start(state: State, id: String, block: u64, channel: Channel<Value>) -> Result<(), String> {
+    if !state.store.settings().llm_enabled {
+        return Err("turn on Settings > LLM integration to explain failures".into());
+    }
     let pane = state.panes.get(&id).ok_or("no such pane")?;
     let (command, output, exit_code) = pane.block(block).ok_or("no such command")?;
     if !ExplainPolicy::offers(exit_code.map(i64::from), command.as_deref()) {
@@ -416,13 +419,13 @@ fn explain_start(state: State, id: String, block: u64, channel: Channel<Value>) 
 }
 
 /// Right-click > Explain This: what the selected text means. Only while
-/// Settings > Explain failures is on (the menu item is greyed out
-/// otherwise).
+/// Settings > LLM integration and its Explain This toggle are on (the
+/// menu item is greyed out otherwise).
 #[tauri::command]
 fn explain_selection(state: State, id: String, text: String, channel: Channel<Value>) -> Result<(), String> {
     let settings = state.store.settings();
-    if !settings.explain_failures {
-        return Err("turn on Settings > Explain failures to explain selected text".into());
+    if !settings.llm_enabled || !settings.explain_selection {
+        return Err("turn on Settings > LLM integration and Explain This to explain selected text".into());
     }
     if !SelectedText::offers(Some(text.as_str())) {
         return Err("nothing is selected".into());

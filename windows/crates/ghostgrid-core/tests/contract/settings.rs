@@ -29,7 +29,9 @@ fn defaults_match_the_mac_app() {
     assert_eq!(s.launcher_entries, launcher::defaults());
     assert!(s.show_activity_badges);
     assert!(s.keep_shells_running);
-    assert!(!s.explain_failures);
+    assert!(!s.llm_enabled);
+    assert!(s.explain_failures);
+    assert!(s.explain_selection);
     assert!(s.attention_grid);
     assert_eq!(s.model_endpoint, "http://localhost:1234/v1");
     assert_eq!(s.model_name, "");
@@ -108,7 +110,9 @@ fn settings_round_trip_in_camel_case() {
         "launcherEntries",
         "showActivityBadges",
         "keepShellsRunning",
+        "llmEnabled",
         "explainFailures",
+        "explainSelection",
         "attentionGrid",
         "modelEndpoint",
         "modelName",
@@ -142,18 +146,36 @@ fn the_accent_color_defaults_to_catppuccin_blue_and_round_trips() {
 }
 
 #[test]
-fn explaining_failures_is_off_by_default_and_once_for_old_files() {
+fn llm_integration_is_off_by_default_and_once_for_old_files() {
     // A file from before settingsVersion 2 held explainFailures: true
-    // whether or not it was chosen: it is turned off once.
+    // whether or not it was chosen: the model stays off.
     let old = Settings::load(r#"{"explainFailures":true,"paneGap":4}"#);
-    assert!(!old.explain_failures);
+    assert!(!old.llm_enabled);
+    assert!(old.explain_failures, "the sub-toggle is ready for when it is on");
     assert_eq!(old.pane_gap, 4.0);
     assert_eq!(old.settings_version, ghostgrid_core::settings::SETTINGS_VERSION);
     // Turned on again, it stays on through a save and a load.
-    let on = Settings { explain_failures: true, ..old };
-    assert!(Settings::load(&on.to_json()).explain_failures);
+    let on = Settings { llm_enabled: true, ..old };
+    assert!(Settings::load(&on.to_json()).llm_enabled);
     // Missing: off.
-    assert!(!Settings::load("{}").explain_failures);
+    assert!(!Settings::load("{}").llm_enabled);
     let s: Settings = serde_json::from_str("{}").unwrap();
-    assert!(!s.explain_failures);
+    assert!(!s.llm_enabled);
+}
+
+#[test]
+fn explain_failures_from_version_2_becomes_the_llm_switch() {
+    // Version 2's explainFailures was the only model switch: on, it turns
+    // LLM integration on with every feature; off, LLM integration is off.
+    let chosen = Settings::load(r#"{"explainFailures":true,"settingsVersion":2}"#);
+    assert!(chosen.llm_enabled && chosen.explain_failures && chosen.explain_selection);
+    let off = Settings::load(r#"{"explainFailures":false,"settingsVersion":2}"#);
+    assert!(!off.llm_enabled);
+    assert!(off.explain_failures);
+    // Once llmEnabled is stored, the sub-toggles are read as they are.
+    let sub = Settings::load(
+        r#"{"llmEnabled":true,"explainFailures":false,"explainSelection":false,"settingsVersion":3}"#,
+    );
+    assert!(sub.llm_enabled && !sub.explain_failures && !sub.explain_selection);
+    assert!(!Settings::load(&sub.to_json()).explain_failures);
 }

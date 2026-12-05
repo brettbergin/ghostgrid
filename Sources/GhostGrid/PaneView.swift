@@ -121,16 +121,18 @@ final class PaneTerminalView: AppTerminalView {
     var onExplainSelection: ((String) -> Void)?
 
     /// The menu for a right-click on selected text: Copy, then Explain
-    /// This, greyed out unless Settings > Explain failures is on.
+    /// This, greyed out unless Settings > LLM integration and its Explain
+    /// This toggle are on.
     override func selectionContextMenu() -> NSMenu {
         let menu = super.selectionContextMenu()
         menu.autoenablesItems = false
         let explain = NSMenuItem(title: "Explain This", action: #selector(explainSelection(_:)), keyEquivalent: "")
         explain.target = self
         explain.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil)
-        explain.isEnabled = GhostGridSettings.shared.explainFailures && onExplainSelection != nil
+        let settings = GhostGridSettings.shared
+        explain.isEnabled = settings.llmEnabled && settings.explainSelection && onExplainSelection != nil
         if !explain.isEnabled {
-            explain.toolTip = "Turn on Settings > Explain failures to ask the model about selected text."
+            explain.toolTip = "Turn on Settings > LLM integration (and Explain This) to ask the model about selected text."
         }
         menu.addItem(.separator())
         menu.addItem(explain)
@@ -337,7 +339,7 @@ final class PaneView: NSView {
         applyChromeSettings()
         blocks.onStart = { [weak self] _ in self?.hideExplain() }
         blocks.onFinish = { [weak self] block in
-            guard let self, settings.explainFailures, isFocusedPane else { return }
+            guard let self, settings.llmEnabled, settings.explainFailures, isFocusedPane else { return }
             if ExplainPolicy.offers(exitCode: block.exitCode, command: block.command) { showExplain(for: block, focus: false) }
         }
 
@@ -932,6 +934,7 @@ final class PaneView: NSView {
     /// focuses its panel if it is already up), so Return runs the fix.
     @discardableResult
     func explainLastFailure() -> Bool {
+        guard GhostGridSettings.shared.llmEnabled else { return false }
         if let panel = explainPanel {
             window?.makeFirstResponder(panel)
             return true
@@ -951,9 +954,11 @@ final class PaneView: NSView {
     }
 
     /// Right-click > Explain This: what the selected text means. Off (the
-    /// item greyed out) unless Settings > Explain failures is on.
+    /// item greyed out) unless Settings > LLM integration and its Explain
+    /// This toggle are on.
     func explainSelection(_ text: String) {
-        guard GhostGridSettings.shared.explainFailures, SelectedText.offers(text) else { return NSSound.beep() }
+        let settings = GhostGridSettings.shared
+        guard settings.llmEnabled, settings.explainSelection, SelectedText.offers(text) else { return NSSound.beep() }
         let firstLine = text.split(whereSeparator: \.isNewline)
             .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
             .map { $0.trimmingCharacters(in: .whitespaces) } ?? ""

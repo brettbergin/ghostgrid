@@ -314,10 +314,14 @@ app keeps the last 200 commands per pane, with up to 256 KiB of output each
 a kept shell's blocks are rebuilt from the output the helper replays (see
 Shells that survive quitting), without their durations.
 
-## Explain failures (local model)
+## LLM integration: explain failures and selected text (local model)
 
-Off by default: turn it on in Settings > Explain failures. When it is on
-and a command fails in the pane you are working in, ghostgrid sends its
+Off by default: turn it on in Settings > LLM integration. That switch
+covers every feature that asks the model; each feature also has its own
+toggle under it (explain failed commands right away, Explain This), on
+by default. While LLM integration is off, nothing goes to a model server:
+the automatic panel never shows, and Explain Last Failure and Explain
+This are greyed out. When it is on and a command fails in the pane you are working in, ghostgrid sends its
 command line and the end of its output (6 KB at most) to a local model and
 shows a panel at the bottom of the pane: why it failed, and one command to
 fix it. The answer streams in as the model writes it.
@@ -332,12 +336,13 @@ fix it. The answer streams in as the model writes it.
   error, a log), right-click it and choose Explain This. The selection
   (its last 6 KB at most) goes to the same model, and the panel says what
   it means and, when a command would fix a problem it shows, that command.
-  The item is greyed out while Settings > Explain failures is off.
+  The item is greyed out while LLM integration or its Explain This toggle
+  is off.
 - The panel goes away when the next command starts.
 - Interrupted commands are not explained: Ctrl+C (exit 130, or Windows'
   STATUS_CONTROL_C_EXIT), Ctrl+Z and terminated ones. Neither are
   commands whose command line was not reported.
-- Settings > Explain failures: turn the automatic panel on or off, or set the
+- Settings > LLM integration: turn the automatic panel on or off, or set the
   model server and model. The default is LM Studio's local server
   (`http://localhost:1234/v1`) and a model it already has loaded; any
   OpenAI-style server works. Output leaves the machine only if you point
@@ -459,7 +464,8 @@ applied immediately in every window. Escape or Done closes it.
   palettes (each at least 3:1 against a dark or a light terminal).
   Catppuccin Blue by default; the same list as the macOS app, so an id
   means the same color on both.
-- **Explain failures**: on/off, model server, model.
+- **LLM integration**: on/off, with a toggle for each feature (explain
+  failures right away, Explain This); model server, model.
 - **Ghostty**: the config file in use (or where a new one would go), any
   error reading it, whether windows are restored, the options in it that
   Windows cannot honor, and Open / Reload.

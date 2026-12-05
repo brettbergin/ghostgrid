@@ -444,7 +444,7 @@ export class WindowController implements GridHost {
         "separator",
         this.item("Command Blocks", "toggleCommandBlocks"),
         this.item("Copy Last Command Output", "copyLastCommandOutput"),
-        this.item("Explain Last Failure", "explainLastFailure"),
+        this.item("Explain Last Failure", "explainLastFailure", { disabled: !this.settings.llmEnabled }),
         "separator",
         this.item("Next Pane", "nextPane"),
         this.item("Previous Pane", "previousPane"),
@@ -501,12 +501,12 @@ export class WindowController implements GridHost {
       { label: "Select All", action: () => pane.selectAll() },
       this.item("Find...", "find"),
       "separator",
-      // Greyed out without a selection, or while Settings > Explain
-      // failures is off (nothing goes to a model server then).
+      // Greyed out without a selection, or while Settings > LLM
+      // integration (or its Explain This toggle) is off.
       {
         label: "Explain This",
         action: () => pane.explainSelection(),
-        disabled: !this.settings.explainFailures || !pane.term?.getSelection().trim(),
+        disabled: !this.settings.llmEnabled || !this.settings.explainSelection || !pane.term?.getSelection().trim(),
       },
       "separator",
       this.item("New Pane", "newPane"),

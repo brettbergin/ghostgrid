@@ -64,7 +64,12 @@ export interface Settings {
   launcherEntries: LauncherEntry[];
   showActivityBadges: boolean;
   keepShellsRunning: boolean;
+  /** LLM integration: every feature that asks the model server. */
+  llmEnabled: boolean;
+  /** With llmEnabled: explain a failed command as soon as it fails. */
   explainFailures: boolean;
+  /** With llmEnabled: right-click > Explain This on selected text. */
+  explainSelection: boolean;
   attentionGrid: boolean;
   modelEndpoint: string;
   modelName: string;
