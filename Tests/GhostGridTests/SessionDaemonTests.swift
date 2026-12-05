@@ -168,6 +168,98 @@
             #expect(line.contains("<ab>"))
         }
 
+        /// A paste larger than the tty's queues into a program that reads
+        /// lines: the helper keeps reading the program's output while the
+        /// rest of the paste waits, so the paste goes through and the
+        /// helper keeps answering. It used to wait for the tty to take the
+        /// input on its only queue, never read the output, and hang.
+        @Test func aLargePasteDoesNotHangTheHelper() throws {
+            let helper = try #require(Self.helper, "ghostgrid-sessiond was not built next to the tests")
+            let socket = "/tmp/gg-test-p-\(getpid()).sock"
+            let daemon = Process()
+            daemon.executableURL = URL(fileURLWithPath: helper)
+            daemon.arguments = ["--socket", socket]
+            daemon.standardError = FileHandle.nullDevice
+            try daemon.run()
+            defer {
+                daemon.terminate()
+                unlink(socket)
+            }
+            var client: Client?
+            for _ in 0..<50 where client == nil {
+                usleep(50000)
+                client = Client(socket: socket)
+            }
+            let pane = try #require(client, "sessiond did not start listening")
+            pane.send(.hello(version: SessionMessage.protocolVersion))
+            pane.send(.create(SessionLaunch(
+                id: "p1", executable: "/bin/sh", arguments: ["sh", "-c", "echo ready-marker; exec cat"],
+                environment: ["PATH": "/usr/bin:/bin", "TERM": "xterm"], workingDirectory: "/tmp",
+            )))
+            #expect(Self.output(pane.receive { Self.output($0).contains("ready-marker") }).contains("ready-marker"))
+
+            // 256 KB of lines, written by another thread while this one
+            // reads the output, as the app does.
+            var paste = Data()
+            for line in 0..<4096 {
+                paste.append(Data("line \(line) \(String(repeating: "x", count: 48))\n".utf8))
+            }
+            paste.append(Data("paste-end-marker\n".utf8))
+            let frame = SessionMessage.input(paste).encoded()
+            let fd = pane.fd
+            var on: Int32 = 1
+            setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+            Thread.detachNewThread {
+                frame.withUnsafeBytes { raw in
+                    var offset = 0
+                    while offset < raw.count {
+                        let written = Darwin.write(fd, raw.baseAddress! + offset, raw.count - offset)
+                        if written <= 0 { return }
+                        offset += written
+                    }
+                }
+            }
+            let echoed = Self.output(pane.receive(timeout: 30) { Self.output($0).contains("paste-end-marker") })
+            #expect(echoed.contains("paste-end-marker"), "the whole paste went through")
+
+            // The helper still answers another pane.
+            let other = try #require(Client(socket: socket))
+            other.send(.hello(version: SessionMessage.protocolVersion))
+            let welcome = SessionMessage.welcome(version: SessionMessage.protocolVersion)
+            #expect(other.receive { $0.contains(welcome) }.contains(welcome))
+        }
+
+        /// A shell that closes its tty and exits later is waited for: its
+        /// own exit code is reported (it used to be reported as 0 when the
+        /// tty closed, and the shell was left a zombie).
+        @Test func aShellThatClosesItsTtyFirstReportsItsExitCode() throws {
+            let helper = try #require(Self.helper, "ghostgrid-sessiond was not built next to the tests")
+            let socket = "/tmp/gg-test-z-\(getpid()).sock"
+            let daemon = Process()
+            daemon.executableURL = URL(fileURLWithPath: helper)
+            daemon.arguments = ["--socket", socket]
+            daemon.standardError = FileHandle.nullDevice
+            try daemon.run()
+            defer {
+                daemon.terminate()
+                unlink(socket)
+            }
+            var client: Client?
+            for _ in 0..<50 where client == nil {
+                usleep(50000)
+                client = Client(socket: socket)
+            }
+            let pane = try #require(client, "sessiond did not start listening")
+            pane.send(.hello(version: SessionMessage.protocolVersion))
+            pane.send(.create(SessionLaunch(
+                id: "z1", executable: "/bin/sh",
+                arguments: ["sh", "-c", "exec </dev/null >/dev/null 2>&1; sleep 1; exit 3"],
+                environment: ["PATH": "/usr/bin:/bin", "TERM": "xterm"], workingDirectory: "/tmp",
+            )))
+            let ended = pane.receive(timeout: 10) { $0.contains { if case .exited = $0 { true } else { false } } }
+            #expect(ended.contains(.exited(code: 3)))
+        }
+
         /// Stopped by a signal, the helper logs who sent it.
         @Test func aSignalIsLoggedWithItsSender() throws {
             let helper = try #require(Self.helper)
