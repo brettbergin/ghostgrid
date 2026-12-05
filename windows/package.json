@@ -1,7 +1,7 @@
 {
   "name": "ghostgrid-windows",
   "private": true,
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "ghostgrid for Windows: a terminal where each tab is an animated, auto-balanced grid of panes.",
   "type": "module",
   "scripts": {
