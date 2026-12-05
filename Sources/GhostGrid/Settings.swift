@@ -121,9 +121,10 @@ final class GhostGridSettings: ObservableObject {
         } else {
             // Before the master switch, explainFailures was the only one:
             // it becomes LLM integration, and its sub-toggles start on.
-            llmEnabled = defaults.object(forKey: "explainFailures") as? Bool ?? false
+            let migrated = defaults.object(forKey: "explainFailures") as? Bool ?? false
+            llmEnabled = migrated
             explainFailures = true
-            defaults.set(llmEnabled, forKey: "llmEnabled")
+            defaults.set(migrated, forKey: "llmEnabled")
             defaults.set(true, forKey: "explainFailures")
         }
         explainSelection = defaults.object(forKey: "explainSelection") as? Bool ?? true
