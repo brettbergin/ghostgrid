@@ -250,6 +250,7 @@ final class GridView: NSView {
         pane.onActivityChange = { [weak self] _ in self?.onActivityChange?() }
         pane.onHeaderDrag = { [weak self] pane, phase, point in self?.headerDrag(pane, phase, point) }
         pane.onExit = { [weak self] in self?.remove($0) }
+        pane.onCloseRequest = { [weak self] in self?.remove($0) }
         pane.isBroadcasting = broadcasting
         pane.onInput = { [weak self] source, input in
             guard let self else { return }
