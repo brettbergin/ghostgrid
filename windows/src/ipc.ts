@@ -72,6 +72,8 @@ export interface Settings {
   lastUpdateCheck?: number | null;
   /** An accent id from src/core/accent.ts ("catppuccin-blue"). */
   accentColor: string;
+  /** The settings file's format; the backend keeps it. */
+  settingsVersion?: number;
 }
 
 export interface ShellChoice {

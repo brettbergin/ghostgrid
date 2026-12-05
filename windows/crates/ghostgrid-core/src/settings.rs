@@ -24,8 +24,17 @@ pub fn clamped_gap(stored: Option<f64>) -> f64 {
 const ANIMATION_STYLES: [&str; 3] = ["springy", "smooth", "off"];
 const LAYOUTS: [&str; 3] = ["grid", "mainStack", "columns"];
 
+/// The settings file's format. 2: explaining failures is off by default.
+/// Files before it held `explainFailures: true` whether or not anyone
+/// chose it (the whole file is written on any change), so loading one
+/// turns it off once.
+pub const SETTINGS_VERSION: u32 = 2;
+
 fn yes() -> bool {
     true
+}
+fn current_version() -> u32 {
+    SETTINGS_VERSION
 }
 fn gap() -> f64 {
     GAP_DEFAULT
@@ -82,7 +91,8 @@ pub struct Settings {
     #[serde(default = "yes")]
     pub keep_shells_running: bool,
     /// Explain a failed command in the focused pane as soon as it fails.
-    #[serde(default = "yes")]
+    /// Off unless turned on: it sends output to a model server.
+    #[serde(default)]
     pub explain_failures: bool,
     /// Panes that need you or just printed grow; quiet ones shrink.
     #[serde(default = "yes")]
@@ -103,6 +113,9 @@ pub struct Settings {
     /// stored; the front end shows the default for ids it does not know.
     #[serde(default = "catppuccin_blue")]
     pub accent_color: String,
+    /// The format these settings were written in (`SETTINGS_VERSION`).
+    #[serde(default = "current_version")]
+    pub settings_version: u32,
 }
 
 impl Default for Settings {
@@ -118,13 +131,14 @@ impl Default for Settings {
             launcher_entries: launcher::defaults(),
             show_activity_badges: true,
             keep_shells_running: true,
-            explain_failures: true,
+            explain_failures: false,
             attention_grid: true,
             model_endpoint: endpoint(),
             model_name: String::new(),
             check_for_updates: true,
             last_update_check: None,
             accent_color: catppuccin_blue(),
+            settings_version: SETTINGS_VERSION,
         }
     }
 }
@@ -167,7 +181,11 @@ impl Settings {
             check_for_updates: field(&object, "checkForUpdates", d.check_for_updates),
             last_update_check: field(&object, "lastUpdateCheck", d.last_update_check),
             accent_color: field(&object, "accentColor", d.accent_color),
+            settings_version: SETTINGS_VERSION,
         };
+        if field(&object, "settingsVersion", 1u32) < 2 {
+            s.explain_failures = false;
+        }
         s.pane_gap = clamped_gap(object.get("paneGap").and_then(Value::as_f64));
         s.normalize();
         s

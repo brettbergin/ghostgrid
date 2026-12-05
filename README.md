@@ -254,7 +254,8 @@ each (the end of longer output), and they come back with kept shells.
 
 ## Explain failures (local model)
 
-When a command fails in the pane you are working in, ghostgrid sends its
+Off by default: turn it on in Settings > Explain failures. When it is on
+and a command fails in the pane you are working in, ghostgrid sends its
 command line and the end of its output (6 KB at most) to a local model and
 shows a panel at the bottom of the pane: why it failed, and one command to
 fix it. The answer streams in as the model writes it.
@@ -266,7 +267,7 @@ fix it. The answer streams in as the model writes it.
   Escape dismisses, and any other key dismisses and goes to the shell.
 - The panel goes away when the next command starts.
 - Interrupted commands (Ctrl+C, Ctrl+Z, kill) are not explained.
-- Settings > Explain failures: turn the automatic panel off, or set the
+- Settings > Explain failures: turn the automatic panel on or off, or set the
   model server and model. The default is LM Studio's local server
   (`http://localhost:1234/v1`) and a model it already has loaded,
   preferring one whose thinking can be turned off (a thinking model can

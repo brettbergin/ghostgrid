@@ -29,7 +29,7 @@ fn defaults_match_the_mac_app() {
     assert_eq!(s.launcher_entries, launcher::defaults());
     assert!(s.show_activity_badges);
     assert!(s.keep_shells_running);
-    assert!(s.explain_failures);
+    assert!(!s.explain_failures);
     assert!(s.attention_grid);
     assert_eq!(s.model_endpoint, "http://localhost:1234/v1");
     assert_eq!(s.model_name, "");
@@ -114,6 +114,7 @@ fn settings_round_trip_in_camel_case() {
         "modelName",
         "checkForUpdates",
         "lastUpdateCheck",
+        "settingsVersion",
     ] {
         assert!(value.get(key).is_some(), "{key}");
     }
@@ -138,4 +139,21 @@ fn the_accent_color_defaults_to_catppuccin_blue_and_round_trips() {
     assert!(picked.to_json().contains(r#""accentColor": "dracula-purple""#) || picked.to_json().contains(r#""accentColor":"dracula-purple""#));
     assert_eq!(Settings::load(r#"{"accentColor": 7}"#).accent_color, "catppuccin-blue");
     assert_eq!(Settings::load(r#"{"accentColor": ""}"#).accent_color, "catppuccin-blue");
+}
+
+#[test]
+fn explaining_failures_is_off_by_default_and_once_for_old_files() {
+    // A file from before settingsVersion 2 held explainFailures: true
+    // whether or not it was chosen: it is turned off once.
+    let old = Settings::load(r#"{"explainFailures":true,"paneGap":4}"#);
+    assert!(!old.explain_failures);
+    assert_eq!(old.pane_gap, 4.0);
+    assert_eq!(old.settings_version, ghostgrid_core::settings::SETTINGS_VERSION);
+    // Turned on again, it stays on through a save and a load.
+    let on = Settings { explain_failures: true, ..old };
+    assert!(Settings::load(&on.to_json()).explain_failures);
+    // Missing: off.
+    assert!(!Settings::load("{}").explain_failures);
+    let s: Settings = serde_json::from_str("{}").unwrap();
+    assert!(!s.explain_failures);
 }
