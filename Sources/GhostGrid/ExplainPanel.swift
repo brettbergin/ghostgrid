@@ -106,6 +106,22 @@ final class ExplainModel: ObservableObject {
     /// The model is thinking before it answers.
     @Published var isThinking = false
     @Published var isFocused = false
+    /// The fix was just copied (the Copy button says so for a moment).
+    @Published var copied = false
+    /// Runs the fix in the pane (the Run button, like Return).
+    var run: ((String) -> Void)?
+
+    /// Puts the fix on the pasteboard.
+    func copyFix() {
+        guard let fix = explanation.fix else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(fix, forType: .string)
+        copied = true
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1.2))
+            self?.copied = false
+        }
+    }
 
     init(title: String, subject: String) {
         self.title = title
@@ -131,6 +147,7 @@ final class ExplainPanelView: NSView {
         self.model = model
         content = NSHostingView(rootView: ExplainContent(model: model))
         super.init(frame: .zero)
+        model.run = { [weak self] fix in self?.onRun?(fix) }
         wantsLayer = true
         layer?.cornerRadius = 10
         layer?.masksToBounds = true
@@ -208,12 +225,28 @@ struct ExplainContent: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                 if let fix = model.explanation.fix {
-                    Text(fix)
-                        .font(Font(Palette.mono(12)))
-                        .textSelection(.enabled)
-                        .padding(8)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(0.35)))
+                    HStack(alignment: .center, spacing: 6) {
+                        Text(fix)
+                            .font(Font(Palette.mono(12)))
+                            .textSelection(.enabled)
+                            .padding(8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(0.35)))
+                        Button {
+                            model.copyFix()
+                        } label: {
+                            Label(model.copied ? "Copied" : "Copy", systemImage: model.copied ? "checkmark" : "doc.on.doc")
+                        }
+                        .help("Copy the command")
+                        Button {
+                            model.run?(fix)
+                        } label: {
+                            Label("Run", systemImage: "play.fill")
+                        }
+                        .help("Run the command in this pane (Return)")
+                        .disabled(model.status != .done)
+                    }
+                    .controlSize(.small)
                 } else if model.status == .done {
                     Text("No command fix suggested.").font(.system(size: 11)).foregroundStyle(.secondary)
                 }

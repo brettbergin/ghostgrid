@@ -212,6 +212,9 @@ feature that asks the model, and each feature has its own toggle under it:
 - **Explain This.** Select any text in a pane (a command, an error, a
   log), right-click and choose **Explain This**. The panel says what it
   means and, when a command would fix a problem it shows, that command.
+- **Copy and Run.** A suggested command has **Copy** and **Run** buttons
+  to its right: Copy puts it on the clipboard, and Run types it into the
+  pane and runs it, as Return does.
 
 What is sent, and where:
 
