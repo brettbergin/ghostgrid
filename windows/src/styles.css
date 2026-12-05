@@ -183,6 +183,7 @@ button { font: inherit; color: inherit; }
 .explain:focus { border-color: var(--accent); }
 .explain.error { border-color: var(--red); }
 .explain-title { font-weight: 600; color: var(--red); margin-bottom: 4px; }
+.explain.selection .explain-title { color: var(--accent); }
 .explain-why { margin-bottom: 6px; }
 .explain-fix { display: block; font-family: var(--font-mono); padding: 4px 8px; background: var(--chrome); border-radius: 4px; color: var(--green); }
 .explain-fix:empty { display: none; }

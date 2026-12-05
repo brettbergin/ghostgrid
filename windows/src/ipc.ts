@@ -189,6 +189,8 @@ export const api = {
   paneInfo: (cwd: string) => invoke<{ display: string; branch: string | null }>("pane_info", { cwd }),
   explainStart: (id: string, block: number, channel: Channel<ExplainUpdate>) =>
     invoke<void>("explain_start", { id, block, channel }),
+  explainSelection: (id: string, text: string, channel: Channel<ExplainUpdate>) =>
+    invoke<void>("explain_selection", { id, text, channel }),
   explainCancel: (id: string) => invoke<void>("explain_cancel", { id }),
   resolveLink: (raw: string, cwd: string | null) =>
     invoke<{ kind: "url" | "file"; target: string } | null>("resolve_link", { raw, cwd }),

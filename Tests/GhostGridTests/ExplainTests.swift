@@ -32,6 +32,29 @@ struct ExplainTests {
         #expect(system.contains("WHY:") && system.contains("FIX:"))
     }
 
+    @Test func selectedTextIsOfferedWhenItHasText() {
+        #expect(SelectedText.offers("error: x\nat line 2"))
+        #expect(!SelectedText.offers(nil), "no selection")
+        #expect(!SelectedText.offers(" \n\t "), "only whitespace")
+    }
+
+    @Test func thePromptCarriesTheSelection() throws {
+        let selection = SelectedText(text: "npm ERR! code ERESOLVE\nnpm ERR! peer dep", shell: "zsh",
+                                     directory: "/Users/me/code/app")
+        let messages = ExplainPrompt.messages(for: selection)
+        #expect(messages.map(\.role) == ["system", "user"])
+        let user = try #require(messages.last?.content)
+        for part in ["npm ERR! code ERESOLVE\nnpm ERR! peer dep", "zsh", "/Users/me/code/app"] {
+            #expect(user.contains(part), "\(part)")
+        }
+        let system = try #require(messages.first?.content)
+        #expect(system.contains("selected") && system.contains("WHY:") && system.contains("FIX:"))
+        let long = SelectedText(text: (1...5000).map { "line \($0)" }.joined(separator: "\n"), shell: "zsh", directory: nil)
+        let longUser = try #require(ExplainPrompt.messages(for: long).last?.content)
+        #expect(longUser.contains("line 5000") && longUser.contains("Directory: unknown"))
+        #expect(longUser.utf8.count < ExplainPrompt.maximumOutput + 2000)
+    }
+
     @Test func longOutputSendsItsEnd() throws {
         var long = failure
         long.output = (1...5000).map { "line \($0)" }.joined(separator: "\n")

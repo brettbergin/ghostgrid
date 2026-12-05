@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ghostgrid_core::blocks::BlockView;
-use ghostgrid_core::explain::{ExplainPolicy, FailedCommand};
+use ghostgrid_core::explain::{ExplainPolicy, ExplainPrompt, FailedCommand, SelectedText};
 use ghostgrid_core::launcher::{self, LaunchApp};
 use ghostgrid_core::links::{self, Link};
 use ghostgrid_core::paneinfo::{GitBranch, PathDisplay};
@@ -411,7 +411,29 @@ fn explain_start(state: State, id: String, block: u64, channel: Channel<Value>) 
         directory: pane.cwd(),
     };
     let settings = state.store.settings();
-    state.explainer.start(id, failure, settings.model_endpoint, settings.model_name, channel);
+    state.explainer.start(id, ExplainPrompt::messages(&failure), settings.model_endpoint, settings.model_name, channel);
+    Ok(())
+}
+
+/// Right-click > Explain This: what the selected text means. Only while
+/// Settings > Explain failures is on (the menu item is greyed out
+/// otherwise).
+#[tauri::command]
+fn explain_selection(state: State, id: String, text: String, channel: Channel<Value>) -> Result<(), String> {
+    let settings = state.store.settings();
+    if !settings.explain_failures {
+        return Err("turn on Settings > Explain failures to explain selected text".into());
+    }
+    if !SelectedText::offers(Some(text.as_str())) {
+        return Err("nothing is selected".into());
+    }
+    let pane = state.panes.get(&id).ok_or("no such pane")?;
+    let selection = SelectedText {
+        text,
+        shell: pane.shell.clone(),
+        directory: pane.cwd(),
+    };
+    state.explainer.start(id, ExplainPrompt::selection_messages(&selection), settings.model_endpoint, settings.model_name, channel);
     Ok(())
 }
 
@@ -624,6 +646,7 @@ pub fn run() {
             pane_blocks,
             pane_info,
             explain_start,
+            explain_selection,
             explain_cancel,
             resolve_link,
             open_link,

@@ -16,6 +16,23 @@ pub struct FailedCommand {
     pub directory: Option<String>,
 }
 
+/// Text the user selected in a pane and asked about (right-click >
+/// Explain This).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectedText {
+    pub text: String,
+    /// The ShellChoice name ("pwsh", "cmd", "gitbash", "wsl", ...).
+    pub shell: String,
+    pub directory: Option<String>,
+}
+
+impl SelectedText {
+    /// Whether there is anything to explain.
+    pub fn offers(text: Option<&str>) -> bool {
+        text.is_some_and(|t| !t.trim().is_empty())
+    }
+}
+
 /// Which finished commands get an explanation offered.
 pub struct ExplainPolicy;
 
@@ -60,18 +77,56 @@ impl ExplainPrompt {
         )
     }
 
-    pub fn messages(failure: &FailedCommand) -> Vec<ChatMessage> {
-        let mut output = failure.output.clone();
-        if output.len() > Self::MAX_OUTPUT {
-            let mut start = output.len() - Self::MAX_OUTPUT;
-            // Start on a whole character, and at a line boundary.
-            while !output.is_char_boundary(start) {
-                start += 1;
-            }
-            let tail = &output[start..];
-            let tail = tail.find('\n').map_or(tail, |newline| &tail[newline + 1..]);
-            output = format!("[... earlier output omitted ...]\n{tail}");
+    fn selection_system(shell: &str) -> String {
+        format!(
+            "You are a terminal assistant on Windows. The user selected this text in {shell} and asked what it means. \
+             It may be a command, its output, an error or a log. Explain it plainly in a few short sentences. \
+             If it shows a problem that a command can fix, also give that single command, written for {shell}. \
+             Answer in exactly this format and nothing else:\n\
+             WHY: <the explanation>\n\
+             FIX: <one command, or NONE if no command is needed>\n\
+             Never suggest a command that deletes data, rewrites git history or needs an administrator unless the text \
+             says it is required. /no_think"
+        )
+    }
+
+    /// The end of `text`, at most `MAX_OUTPUT` bytes, starting on a line.
+    fn tail(text: &str) -> String {
+        if text.len() <= Self::MAX_OUTPUT {
+            return text.to_string();
         }
+        let mut start = text.len() - Self::MAX_OUTPUT;
+        // Start on a whole character, and at a line boundary.
+        while !text.is_char_boundary(start) {
+            start += 1;
+        }
+        let tail = &text[start..];
+        let tail = tail.find('\n').map_or(tail, |newline| &tail[newline + 1..]);
+        format!("[... earlier output omitted ...]\n{tail}")
+    }
+
+    /// What to ask about selected text (right-click > Explain This).
+    pub fn selection_messages(selection: &SelectedText) -> Vec<ChatMessage> {
+        let user = format!(
+            "Shell: {}\nDirectory: {}\nSelected text:\n{}",
+            selection.shell,
+            selection.directory.as_deref().unwrap_or("unknown"),
+            Self::tail(&selection.text),
+        );
+        vec![
+            ChatMessage {
+                role: "system".into(),
+                content: Self::selection_system(&selection.shell),
+            },
+            ChatMessage {
+                role: "user".into(),
+                content: user,
+            },
+        ]
+    }
+
+    pub fn messages(failure: &FailedCommand) -> Vec<ChatMessage> {
+        let output = Self::tail(&failure.output);
         let user = format!(
             "Shell: {}\nDirectory: {}\nCommand: {}\nExit status: {}\nOutput:\n{}",
             failure.shell,

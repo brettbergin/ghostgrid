@@ -501,6 +501,14 @@ export class WindowController implements GridHost {
       { label: "Select All", action: () => pane.selectAll() },
       this.item("Find...", "find"),
       "separator",
+      // Greyed out without a selection, or while Settings > Explain
+      // failures is off (nothing goes to a model server then).
+      {
+        label: "Explain This",
+        action: () => pane.explainSelection(),
+        disabled: !this.settings.explainFailures || !pane.term?.getSelection().trim(),
+      },
+      "separator",
       this.item("New Pane", "newPane"),
       this.item("Zoom Pane", "toggleZoom"),
       this.item("Command Blocks", "toggleCommandBlocks"),

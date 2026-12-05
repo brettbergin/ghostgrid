@@ -328,6 +328,11 @@ fix it. The answer streams in as the model writes it.
   the last failure on demand). Then Return types the fix into this pane
   and runs it (only this pane, even while broadcasting), Escape dismisses,
   and any other key dismisses and goes to the shell.
+- Explain This: select text in a pane (one line or many: a command, an
+  error, a log), right-click it and choose Explain This. The selection
+  (its last 6 KB at most) goes to the same model, and the panel says what
+  it means and, when a command would fix a problem it shows, that command.
+  The item is greyed out while Settings > Explain failures is off.
 - The panel goes away when the next command starts.
 - Interrupted commands are not explained: Ctrl+C (exit 130, or Windows'
   STATUS_CONTROL_C_EXIT), Ctrl+Z and terminated ones. Neither are

@@ -6,7 +6,7 @@
 
 use ghostgrid_core::explain::{
     ChatEvent, ChatMessage, ChatStream, ExplainPolicy, ExplainPrompt, Explanation, FailedCommand,
-    ModelChoice,
+    ModelChoice, SelectedText,
 };
 
 fn failure() -> FailedCommand {
@@ -278,4 +278,51 @@ fn the_request_turns_thinking_off_and_leaves_room_if_it_cannot() {
     assert_eq!(json["reasoning_effort"], "none");
     assert!(json["max_tokens"].as_i64().unwrap_or(0) >= 2048);
     assert_eq!(json["temperature"], 0.2);
+}
+
+#[test]
+fn selected_text_is_offered_when_it_has_text() {
+    assert!(SelectedText::offers(Some("error: x\nat line 2")));
+    assert!(!SelectedText::offers(None), "no selection");
+    assert!(!SelectedText::offers(Some(" \r\n\t ")), "only whitespace");
+}
+
+#[test]
+fn the_prompt_carries_the_selection() {
+    let selection = SelectedText {
+        text: "npm ERR! code ERESOLVE\nnpm ERR! peer dep".into(),
+        shell: "pwsh".into(),
+        directory: Some("C:\\Users\\me\\code\\app".into()),
+    };
+    let messages = ExplainPrompt::selection_messages(&selection);
+    assert_eq!(
+        messages.iter().map(|m| m.role.as_str()).collect::<Vec<_>>(),
+        ["system", "user"]
+    );
+    let user = &messages[1].content;
+    for part in [
+        "npm ERR! code ERESOLVE\nnpm ERR! peer dep",
+        "pwsh",
+        "C:\\Users\\me\\code\\app",
+    ] {
+        assert!(user.contains(part), "{part}");
+    }
+    let system = &messages[0].content;
+    assert!(system.contains("selected") && system.contains("WHY:") && system.contains("FIX:"));
+    assert!(
+        system.contains("Windows") && system.contains("pwsh"),
+        "{system}"
+    );
+
+    let long = SelectedText {
+        text: (1..=5000)
+            .map(|i| format!("line {i}"))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        shell: "pwsh".into(),
+        directory: None,
+    };
+    let user = &ExplainPrompt::selection_messages(&long)[1].content;
+    assert!(user.contains("line 5000") && user.contains("Directory: unknown"));
+    assert!(user.len() < ExplainPrompt::MAX_OUTPUT + 2000);
 }

@@ -114,6 +114,53 @@ final class PaneTerminalView: AppTerminalView {
             NSCursor.setHiddenUntilMouseMoves(true)
         }
     }
+
+    // MARK: - Right-click on a selection
+
+    /// Right-click > Explain This, with the selected text.
+    var onExplainSelection: ((String) -> Void)?
+
+    /// The menu for a right-click on selected text: Copy, then Explain
+    /// This, greyed out unless Settings > Explain failures is on.
+    override func selectionContextMenu() -> NSMenu {
+        let menu = super.selectionContextMenu()
+        menu.autoenablesItems = false
+        let explain = NSMenuItem(title: "Explain This", action: #selector(explainSelection(_:)), keyEquivalent: "")
+        explain.target = self
+        explain.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil)
+        explain.isEnabled = GhostGridSettings.shared.explainFailures && onExplainSelection != nil
+        if !explain.isEnabled {
+            explain.toolTip = "Turn on Settings > Explain failures to ask the model about selected text."
+        }
+        menu.addItem(.separator())
+        menu.addItem(explain)
+        return menu
+    }
+
+    @objc private func explainSelection(_: Any?) {
+        guard let text = selectedText() else { return NSSound.beep() }
+        onExplainSelection?(text)
+    }
+
+    /// The selected text. libghostty-spm keeps its reader internal, so
+    /// this copies the selection and puts back what the pasteboard held
+    /// (Ghostty writes it synchronously on the main thread).
+    private func selectedText() -> String? {
+        let pasteboard = NSPasteboard.general
+        let saved = (pasteboard.pasteboardItems ?? []).map { item in
+            let copy = NSPasteboardItem()
+            for type in item.types {
+                if let data = item.data(forType: type) { copy.setData(data, forType: type) }
+            }
+            return copy
+        }
+        let before = pasteboard.changeCount
+        guard copySelectedTextToPasteboard(), pasteboard.changeCount != before else { return nil }
+        let text = pasteboard.string(forType: .string)
+        pasteboard.clearContents()
+        if !saved.isEmpty { pasteboard.writeObjects(saved) }
+        return SelectedText.offers(text) ? text : nil
+    }
 }
 
 /// A view that draws but never takes clicks (overlays).
@@ -392,6 +439,7 @@ final class PaneView: NSView {
             guard let self else { return }
             onInput?(self, input)
         }
+        terminal.onExplainSelection = { [weak self] text in self?.explainSelection(text) }
         addSubview(terminal, positioned: .below, relativeTo: dimView)
         self.terminal = terminal
         choiceMenu?.removeFromSuperview()
@@ -896,8 +944,27 @@ final class PaneView: NSView {
 
     private func showExplain(for block: CommandBlock, focus: Bool) {
         guard let command = block.command, let exitCode = block.exitCode else { return }
+        let failure = FailedCommand(command: command, output: block.output, exitCode: exitCode,
+                                    shell: shell?.name ?? "zsh", directory: workingDirectory)
+        showExplain(ExplainModel(title: "Why it failed", subject: "\(command)  ·  exit \(exitCode)"),
+                    asking: ExplainPrompt.messages(for: failure), focus: focus)
+    }
+
+    /// Right-click > Explain This: what the selected text means. Off (the
+    /// item greyed out) unless Settings > Explain failures is on.
+    func explainSelection(_ text: String) {
+        guard GhostGridSettings.shared.explainFailures, SelectedText.offers(text) else { return NSSound.beep() }
+        let firstLine = text.split(whereSeparator: \.isNewline)
+            .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+            .map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        let lines = text.split(whereSeparator: \.isNewline).count
+        let selection = SelectedText(text: text, shell: shell?.name ?? "zsh", directory: workingDirectory)
+        showExplain(ExplainModel(title: "Explain this", subject: lines > 1 ? "\(firstLine)  ·  \(lines) lines" : firstLine),
+                    asking: ExplainPrompt.messages(for: selection), focus: true)
+    }
+
+    private func showExplain(_ model: ExplainModel, asking messages: [ChatMessage], focus: Bool) {
         hideExplain()
-        let model = ExplainModel(blockID: block.id, command: command, exitCode: exitCode)
         let panel = ExplainPanelView(model: model)
         panel.onRun = { [weak self] fix in
             self?.hideExplain()
@@ -909,9 +976,7 @@ final class PaneView: NSView {
         explainPanel = panel
         layoutExplainPanel()
         if focus { window?.makeFirstResponder(panel) }
-        let failure = FailedCommand(command: command, output: block.output, exitCode: exitCode,
-                                    shell: shell?.name ?? "zsh", directory: workingDirectory)
-        explainTask = LocalModel.explain(failure, thinking: { [weak model] in
+        explainTask = LocalModel.explain(messages, thinking: { [weak model] in
             model?.isThinking = true
         }, update: { [weak self, weak model] explanation in
             model?.explanation = explanation

@@ -525,13 +525,32 @@ export class PaneView {
     if (this.lastFailure !== null) this.explain(this.lastFailure, true);
   }
 
+  /** Right-click > Explain This: what the selected text means. Only while
+   * Settings > Explain failures is on (the item is greyed out otherwise). */
+  explainSelection() {
+    const text = this.term?.getSelection() ?? "";
+    if (!this.hostApi.settings().explainFailures || !text.trim()) return;
+    this.showExplain("Explain this", true, (id, channel) => api.explainSelection(id, text, channel));
+  }
+
   private explain(block: number, focus: boolean) {
+    this.showExplain("Why it failed", focus, (id, channel) => api.explainStart(id, block, channel));
+  }
+
+  private showExplain(title: string, focus: boolean, start: (id: string, channel: Channel<ExplainUpdate>) => Promise<void>) {
     if (!this.sessionId) return;
     this.dismissExplain();
     const why = h("div", { class: "explain-why", text: "Asking the local model…" });
     const fix = h("code", { class: "explain-fix" });
     const hint = h("div", { class: "explain-hint", text: "Ctrl+Shift+E, then Return runs the fix. Escape dismisses." });
-    const panel = h("div", { class: "explain", tabindex: -1 }, h("div", { class: "explain-title", text: "Why it failed" }), why, fix, hint);
+    const panel = h(
+      "div",
+      { class: title === "Why it failed" ? "explain" : "explain selection", tabindex: -1 },
+      h("div", { class: "explain-title", text: title }),
+      why,
+      fix,
+      hint,
+    );
     this.explainEl = panel;
     this.explainFix = null;
     panel.addEventListener("keydown", (e) => {
@@ -567,7 +586,7 @@ export class PaneView {
         fix.style.display = update.fix ? "" : "none";
       }
     };
-    api.explainStart(this.sessionId, block, channel).catch((e) => {
+    start(this.sessionId, channel).catch((e) => {
       why.textContent = String(e);
     });
     if (focus) panel.focus();

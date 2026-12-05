@@ -265,6 +265,11 @@ fix it. The answer streams in as the model writes it.
 - Pane > Explain Last Failure (Cmd+Shift+E) focuses the panel (or explains
   the last failure on demand). Then Return types the fix and runs it,
   Escape dismisses, and any other key dismisses and goes to the shell.
+- Explain This: select text in a pane (one line or many: a command, an
+  error, a log), right-click it and choose Explain This. The selection
+  (its last 6 KB at most) goes to the same model, and the panel says what
+  it means and, when a command would fix a problem it shows, that command.
+  The item is greyed out while Settings > Explain failures is off.
 - The panel goes away when the next command starts.
 - Interrupted commands (Ctrl+C, Ctrl+Z, kill) are not explained.
 - Settings > Explain failures: turn the automatic panel on or off, or set the
