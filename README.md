@@ -275,6 +275,9 @@ fix it. The answer streams in as the model writes it.
   it means and, when a command would fix a problem it shows, that command.
   The item is greyed out while LLM integration or its Explain This toggle
   is off.
+- A suggested command has Copy and Run buttons to its right: Copy puts it
+  on the clipboard, Run types it into this pane and runs it (as Return
+  does).
 - The panel goes away when the next command starts.
 - Interrupted commands (Ctrl+C, Ctrl+Z, kill) are not explained.
 - Settings > LLM integration: turn the automatic panel on or off, or set the
