@@ -12,7 +12,9 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
 </p>
 
-<!-- media:hero -->
+<p align="center">
+  <img src="docs/images/ghostgrid.gif" alt="ghostgrid adding panes one at a time while the grid rebalances, then cycling layouts and zooming a pane" width="900">
+</p>
 
 Open a pane and the grid makes room for it. Close one and the rest fill the
 space. You never pick a split direction: ghostgrid lays panes out for you,
@@ -51,7 +53,9 @@ brew install --cask brettbergin/tap/ghostgrid
 - **Drag to reorder.** Drag a pane by its header onto another to swap
   them, or onto a tab to move it there.
 
-<!-- media:grid -->
+<p align="center">
+  <img src="docs/images/grid.png" alt="A ghostgrid tab with five panes, pane headers showing shell, folder and git branch, and three tabs, two of them renamed and colored" width="900">
+</p>
 
 ### Tabs
 
@@ -92,7 +96,16 @@ brew install --cask brettbergin/tap/ghostgrid
 - **`gg`.** `gg` opens a pane in the current folder from any terminal, and
   `gg ~/code/api ~/code/web` opens one per folder.
 
-<!-- media:blocks -->
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/command-blocks.png" alt="The Command Blocks panel listing five commands with their output, duration and exit status"></td>
+    <td width="50%"><img src="docs/images/broadcast.png" alt="Three panes with red BROADCAST headers showing the same command typed into each"></td>
+  </tr>
+  <tr>
+    <td align="center">Command blocks</td>
+    <td align="center">Broadcast typing</td>
+  </tr>
+</table>
 
 ### Optional LLM help, on your machine
 
@@ -183,7 +196,9 @@ ghostgrid can ask a language model to explain what is on your screen. It
 is built for a model running on your own machine, and it is **off by
 default**: until you turn it on, nothing is sent to any model server.
 
-<!-- media:explain -->
+<p align="center">
+  <img src="docs/images/explain.png" alt="The explain panel under a failed git command, naming the typo and suggesting the corrected command" width="900">
+</p>
 
 Turn it on in **Settings > LLM integration**. That one switch covers every
 feature that asks the model, and each feature has its own toggle under it:
