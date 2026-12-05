@@ -3,7 +3,7 @@
 # hardened runtime, notarized by Apple and stapled, packaged as
 # build/release/ghostgrid-<version>.dmg (plus its .sha256).
 #
-# One-time setup (see README, "Releases"): a "Developer ID Application"
+# One-time setup (see docs/macos.md, "Releases"): a "Developer ID Application"
 # certificate in your login keychain, and notarytool credentials saved as a
 # keychain profile:
 #   xcrun notarytool store-credentials ghostgrid-notary --apple-id <you> --team-id <team>
@@ -60,14 +60,14 @@ fi
 
 # In-app updates: the appcast is signed with the private key whose public
 # half every installed app trusts (Info.plist SUPublicEDKey), kept in this
-# Mac's keychain under the account "ghostgrid" (generate_keys, README).
+# Mac's keychain under the account "ghostgrid" (generate_keys, docs/macos.md).
 SPARKLE_BIN=".build/artifacts/sparkle/Sparkle/bin"
 SPARKLE_ACCOUNT="ghostgrid"
 if [[ $NOTARIZE == 1 ]]; then
   swift package resolve >/dev/null
   PUBLIC_KEY="$(plutil -extract SUPublicEDKey raw Resources/Info.plist)"
   [[ "$("$SPARKLE_BIN/generate_keys" --account "$SPARKLE_ACCOUNT" -p 2>/dev/null)" == "$PUBLIC_KEY" ]] ||
-    die "the keychain has no update signing key matching SUPublicEDKey in Resources/Info.plist; see README, \"Releases\""
+    die "the keychain has no update signing key matching SUPublicEDKey in Resources/Info.plist; see docs/macos.md, \"Releases\""
 fi
 
 # bundle.sh only warns when Ghostty's themes are missing; a release without

@@ -39,7 +39,7 @@ uninstall:
 	rm -rf "$(PREFIX_APP)/ghostgrid.app" "$(PREFIX_BIN)/gg"
 
 # A signed, notarized build/release/ghostgrid-<version>.dmg for other Macs
-# (Developer ID; one-time setup in README, "Releases").
+# (Developer ID; one-time setup in docs/macos.md, "Releases").
 release:
 	Scripts/release.sh
 
@@ -53,7 +53,7 @@ release-check:
 cask:
 	Scripts/update-cask.sh
 
-# Local libghostty with custom shaders (needs Xcode + Zig); see README.
+# Local libghostty with custom shaders (needs Xcode + Zig); see docs/macos.md.
 libghostty:
 	Scripts/build-libghostty.sh
 
