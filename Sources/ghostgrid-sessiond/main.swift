@@ -31,6 +31,7 @@ if let logIndex = arguments.firstIndex(of: "--log"), arguments.indices.contains(
 }
 
 /// Writes all of `data` to `fd`, retrying partial writes; false on error.
+/// Only for a pane's socket: a shell's input never waits (Session.input).
 @discardableResult
 func writeAll(_ fd: Int32, _ data: Data) -> Bool {
     data.withUnsafeBytes { raw -> Bool in
@@ -83,11 +84,23 @@ final class Session {
     let id: String
     let pid: pid_t
     let master: Int32
+    /// Closes `master` once neither the read nor the write source watches it.
+    let masterHandle: SharedDescriptor
     var history = OutputHistory()
     weak var client: Connection?
     var readSource: DispatchSourceRead?
     var exitSource: DispatchSourceProcess?
     var exitCode: Int32?
+    /// Input the tty has not taken yet (a paste larger than its input
+    /// queue while the program is busy writing). Written when the master
+    /// is writable again; the master keeps being read meanwhile, so the
+    /// program's output never backs up behind its own input.
+    var pendingInput = PendingWrites()
+    var writeSource: DispatchSourceWrite?
+    /// The shell has exited (its process source fired).
+    var exited = false
+    /// The tty is gone: no more reading or writing.
+    var ttyClosed = false
     /// Set on attach: the next resize also signals the foreground program,
     /// so full-screen apps and line editors redraw for the new pane even
     /// when its size did not change.
@@ -97,6 +110,7 @@ final class Session {
         self.id = id
         self.pid = pid
         self.master = master
+        masterHandle = SharedDescriptor(master)
     }
 
     func attach(_ connection: Connection) {
@@ -117,7 +131,47 @@ final class Session {
     }
 
     func input(_ data: Data) {
-        _ = writeAll(master, data)
+        guard !ttyClosed else { return }
+        pendingInput.append(data)
+        flushInput()
+    }
+
+    /// Writes what the tty takes now, never waiting; the rest is written
+    /// when the master is writable again.
+    func flushInput() {
+        guard !ttyClosed else { return }
+        switch pendingInput.flush(to: master) {
+        case .drained:
+            stopWritingInput()
+        case .blocked:
+            guard writeSource == nil else { return }
+            let source = DispatchSource.makeWriteSource(fileDescriptor: master, queue: .main)
+            let handle = masterHandle
+            handle.retain()
+            source.setEventHandler { [weak self] in self?.flushInput() }
+            source.setCancelHandler { handle.release() }
+            writeSource = source
+            source.resume()
+        case .failed:
+            pendingInput.removeAll()
+            stopWritingInput()
+        }
+    }
+
+    func stopWritingInput() {
+        writeSource?.cancel()
+        writeSource = nil
+    }
+
+    /// Stops reading and writing the tty; closes the master once both
+    /// sources are cancelled.
+    func closeTTY() {
+        guard !ttyClosed else { return }
+        ttyClosed = true
+        pendingInput.removeAll()
+        stopWritingInput()
+        readSource?.cancel()
+        readSource = nil
     }
 
     func resize(columns: UInt16, rows: UInt16, width: UInt16, height: UInt16) {
@@ -333,16 +387,20 @@ final class Server {
             let count = Darwin.read(master, &buffer, buffer.count)
             if count > 0 {
                 session.output(Data(buffer[0..<count]))
+                // A program that writes is likely reading again too.
+                if !session.pendingInput.isEmpty { session.flushInput() }
             } else if count == 0 || (errno != EAGAIN && errno != EINTR) {
-                self?.reap(session) // EIO: the shell and everything on its tty is gone
+                self?.reap(session) // EIO: nothing has the tty open any more
             }
         }
-        read.setCancelHandler { Darwin.close(master) }
+        let handle = session.masterHandle
+        read.setCancelHandler { handle.release() }
         read.resume()
         session.readSource = read
         let exit = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
         exit.setEventHandler { [weak self, weak session] in
             guard let session else { return }
+            session.exited = true
             // Let the last output drain first; EIO on the tty finishes it.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self?.reap(session) }
         }
@@ -356,9 +414,21 @@ final class Server {
         guard sessions[session.id] === session else { return }
         var status: Int32 = 0
         let result = waitpid(session.pid, &status, WNOHANG)
+        if result == 0 {
+            // The tty is gone (EIO) but the shell has not exited: it closed
+            // its tty, or is still on its way out. Stop reading (EIO would
+            // fire again and again) and wait for it, so it is not left a
+            // zombie and its real exit code is reported.
+            session.closeTTY()
+            if session.exited {
+                // Exited, not yet waitable: look again shortly.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.reap(session) }
+            }
+            return // else the process source calls reap when it exits
+        }
         let code: Int32 = result == session.pid ? ((status & 0x7F) == 0 ? (status >> 8) & 0xFF : 128 + (status & 0x7F)) : 0
         sessions[session.id] = nil
-        session.readSource?.cancel()
+        session.closeTTY()
         session.exitSource?.cancel()
         session.client?.send(.exited(code: code))
         log("ended \(session.id) code \(code)")

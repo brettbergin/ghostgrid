@@ -15,6 +15,13 @@ final class SessionClient {
 
     private var fd: Int32 = -1
     private var source: DispatchSourceRead?
+    /// Closes `fd` once neither the read nor the write source watches it.
+    private var descriptor: SharedDescriptor?
+    /// Messages sessiond has not taken yet (a large paste while it is
+    /// busy): written when the socket is writable again, never waited for
+    /// on main, which also reads the socket and draws every pane.
+    private var outgoing = PendingWrites()
+    private var writeSource: DispatchSourceWrite?
     private var decoder = SessionFrameDecoder()
     private var welcomed = false
     private var queued: [SessionMessage] = []
@@ -29,11 +36,13 @@ final class SessionClient {
     func open(_ first: SessionMessage?) -> Bool {
         guard let fd = SessionDaemon.connect() else { return false }
         self.fd = fd
+        let descriptor = SharedDescriptor(fd)
+        self.descriptor = descriptor
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: .main)
         source.setEventHandler { [weak self] in
             MainActor.assumeIsolated { self?.readAvailable() }
         }
-        source.setCancelHandler { Darwin.close(fd) }
+        source.setCancelHandler { descriptor.release() }
         source.resume()
         self.source = source
         write(.hello(version: SessionMessage.protocolVersion))
@@ -72,14 +81,41 @@ final class SessionClient {
 
     /// Detaches; the shell keeps running in sessiond.
     func close() {
+        outgoing.removeAll()
+        writeSource?.cancel()
+        writeSource = nil
         source?.cancel()
         source = nil
+        descriptor = nil
         fd = -1
     }
 
     private func write(_ message: SessionMessage) {
         guard fd >= 0 else { return }
-        if !SessionDaemon.writeAll(fd, message.encoded()) { close() }
+        outgoing.append(message.encoded())
+        flushOutgoing()
+    }
+
+    /// Writes what the socket takes now; the rest when it is writable.
+    private func flushOutgoing() {
+        guard fd >= 0 else { return }
+        switch outgoing.flush(to: fd) {
+        case .drained:
+            writeSource?.cancel()
+            writeSource = nil
+        case .blocked:
+            guard writeSource == nil, let descriptor else { return }
+            let source = DispatchSource.makeWriteSource(fileDescriptor: fd, queue: .main)
+            descriptor.retain()
+            source.setEventHandler { [weak self] in
+                MainActor.assumeIsolated { self?.flushOutgoing() }
+            }
+            source.setCancelHandler { descriptor.release() }
+            writeSource = source
+            source.resume()
+        case .failed:
+            close()
+        }
     }
 
     private func readAvailable() {
@@ -299,28 +335,5 @@ enum SessionDaemon {
             posix_spawn(&pid, path, &actions, &attributes, $0.baseAddress, environ)
         }
         return result == 0
-    }
-
-    @discardableResult
-    static func writeAll(_ fd: Int32, _ data: Data) -> Bool {
-        data.withUnsafeBytes { raw -> Bool in
-            guard var pointer = raw.baseAddress else { return true }
-            var left = raw.count
-            while left > 0 {
-                let written = Darwin.write(fd, pointer, left)
-                if written < 0 {
-                    if errno == EINTR { continue }
-                    if errno == EAGAIN {
-                        var poller = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
-                        _ = poll(&poller, 1, 1000)
-                        continue
-                    }
-                    return false
-                }
-                pointer += written
-                left -= written
-            }
-            return true
-        }
     }
 }
