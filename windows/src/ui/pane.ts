@@ -545,13 +545,28 @@ export class PaneView {
     this.dismissExplain();
     const why = h("div", { class: "explain-why", text: "Asking the local model…" });
     const fix = h("code", { class: "explain-fix" });
+    const copy = h("button", { class: "panel-button explain-copy", text: "Copy", title: "Copy the command" });
+    const run = h("button", { class: "panel-button explain-run", text: "Run", title: "Run the command in this pane (Return)" });
+    const fixRow = h("div", { class: "explain-fix-row" }, fix, copy, run);
+    fixRow.style.display = "none";
+    copy.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!this.explainFix) return;
+      void api.clipboardWrite(this.explainFix);
+      copy.textContent = "Copied";
+      setTimeout(() => (copy.textContent = "Copy"), 1200);
+    });
+    run.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.runExplainFix();
+    });
     const hint = h("div", { class: "explain-hint", text: "Ctrl+Shift+E, then Return runs the fix. Escape dismisses." });
     const panel = h(
       "div",
       { class: title === "Why it failed" ? "explain" : "explain selection", tabindex: -1 },
       h("div", { class: "explain-title", text: title }),
       why,
-      fix,
+      fixRow,
       hint,
     );
     this.explainEl = panel;
@@ -559,11 +574,8 @@ export class PaneView {
     panel.addEventListener("keydown", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (e.key === "Enter" && this.explainFix && this.sessionId) {
-        const command = this.explainFix;
-        this.dismissExplain();
-        // To this pane only, even while broadcasting.
-        void api.paneInput(this.sessionId, command + "\r");
+      if (e.key === "Enter" && this.explainFix) {
+        this.runExplainFix();
       } else if (e.key === "Escape") {
         this.dismissExplain();
       } else if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) {
@@ -586,13 +598,24 @@ export class PaneView {
       if (update.fix !== undefined) {
         this.explainFix = update.fix ?? null;
         fix.textContent = update.fix ?? "";
-        fix.style.display = update.fix ? "" : "none";
+        fixRow.style.display = update.fix ? "" : "none";
       }
     };
     start(this.sessionId, channel).catch((e) => {
       why.textContent = String(e);
     });
     if (focus) panel.focus();
+  }
+
+  /** Types the suggested fix into this pane and runs it (Return, or the
+   * panel's Run button). */
+  private runExplainFix() {
+    const command = this.explainFix;
+    if (!command || !this.sessionId) return;
+    this.dismissExplain();
+    // To this pane only, even while broadcasting.
+    void api.paneInput(this.sessionId, command + "\r");
+    this.term?.focus();
   }
 
   private dismissExplain() {

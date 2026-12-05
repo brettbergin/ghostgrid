@@ -338,6 +338,9 @@ fix it. The answer streams in as the model writes it.
   it means and, when a command would fix a problem it shows, that command.
   The item is greyed out while LLM integration or its Explain This toggle
   is off.
+- A suggested command has Copy and Run buttons to its right: Copy puts it
+  on the clipboard, Run types it into this pane and runs it (as Return
+  does).
 - The panel goes away when the next command starts.
 - Interrupted commands are not explained: Ctrl+C (exit 130, or Windows'
   STATUS_CONTROL_C_EXIT), Ctrl+Z and terminated ones. Neither are
