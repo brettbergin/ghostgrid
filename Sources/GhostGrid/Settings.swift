@@ -66,6 +66,7 @@ final class GhostGridSettings: ObservableObject {
     }
 
     /// Explain a failed command in the focused pane as soon as it fails.
+    /// Off unless turned on: it sends output to a model server.
     @Published var explainFailures: Bool {
         didSet { save(explainFailures, "explainFailures") }
     }
@@ -102,7 +103,7 @@ final class GhostGridSettings: ObservableObject {
         launcherEntries = LaunchCatalog.decode(defaults.data(forKey: "launcherEntries"))
         showActivityBadges = defaults.object(forKey: "showActivityBadges") as? Bool ?? true
         keepShellsRunning = defaults.object(forKey: "keepShellsRunning") as? Bool ?? true
-        explainFailures = defaults.object(forKey: "explainFailures") as? Bool ?? true
+        explainFailures = defaults.object(forKey: "explainFailures") as? Bool ?? false
         attentionGrid = defaults.object(forKey: "attentionGrid") as? Bool ?? true
         modelEndpoint = defaults.string(forKey: "modelEndpoint") ?? "http://localhost:1234/v1"
         modelName = defaults.string(forKey: "modelName") ?? ""
