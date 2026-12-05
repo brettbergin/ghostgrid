@@ -3,7 +3,8 @@ import GhostGridCore
 import SwiftUI
 
 /// Asks the local model (LM Studio's OpenAI-style server by default) why a
-/// command failed, streaming the answer as it comes.
+/// command failed, or what selected text means, streaming the answer as it
+/// comes.
 @MainActor
 enum LocalModel {
     struct Failure: Error { var message: String }
@@ -12,7 +13,7 @@ enum LocalModel {
     /// with the answer so far, then `finish` with nil, or with what went
     /// wrong. Cancel the task to stop.
     static func explain(
-        _ failure: FailedCommand,
+        _ messages: [ChatMessage],
         thinking: @escaping @MainActor () -> Void,
         update: @escaping @MainActor (Explanation) -> Void,
         finish: @escaping @MainActor (String?) -> Void,
@@ -29,7 +30,7 @@ enum LocalModel {
                 var request = URLRequest(url: base.appendingPathComponent("chat/completions"), timeoutInterval: 300)
                 request.httpMethod = "POST"
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                request.httpBody = try ChatStream.requestBody(model: model, messages: ExplainPrompt.messages(for: failure))
+                request.httpBody = try ChatStream.requestBody(model: model, messages: messages)
                 let (bytes, response) = try await URLSession.shared.bytes(for: request)
                 if let http = response as? HTTPURLResponse, http.statusCode != 200 {
                     var body = Data()
@@ -78,7 +79,7 @@ enum LocalModel {
            (response as? HTTPURLResponse)?.statusCode == 200,
            String(decoding: data, as: UTF8.self).contains("\"models\"") {
             guard let model = ModelChoice.pick(lmStudio: data) else {
-                throw Failure(message: "LM Studio has no chat model loaded; load one, or name one in Settings > Explain failures")
+                throw Failure(message: "LM Studio has no chat model loaded; load one, or name one in Settings > LLM integration")
             }
             return model
         }
@@ -95,24 +96,25 @@ enum LocalModel {
 final class ExplainModel: ObservableObject {
     enum Status: Equatable { case working, done, failed(String) }
 
-    let blockID: Int
-    let command: String
-    let exitCode: Int
+    /// The panel's title ("Why it failed", "Explain this").
+    let title: String
+    /// What is explained, in one line: the command and its exit status,
+    /// or the start of the selected text.
+    let subject: String
     @Published var explanation = Explanation(why: "", fix: nil)
     @Published var status = Status.working
     /// The model is thinking before it answers.
     @Published var isThinking = false
     @Published var isFocused = false
 
-    init(blockID: Int, command: String, exitCode: Int) {
-        self.blockID = blockID
-        self.command = command
-        self.exitCode = exitCode
+    init(title: String, subject: String) {
+        self.title = title
+        self.subject = subject
     }
 }
 
-/// The panel at the bottom of a pane after a command fails: why it failed
-/// and a fix. It does not take the keyboard by itself, so typing goes on in
+/// The panel at the bottom of a pane after a command fails (why it failed
+/// and a fix), or after right-click > Explain This on selected text. It does not take the keyboard by itself, so typing goes on in
 /// the shell and a reflexive Return never runs a suggested command. Once
 /// focused (Pane > Explain Last Failure, or a click): Return runs the fix,
 /// Escape dismisses, any other key dismisses and goes to the shell.
@@ -183,8 +185,8 @@ struct ExplainContent: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "sparkles")
-                Text("Why it failed").font(.system(size: 12, weight: .semibold))
-                Text("\(model.command)  ·  exit \(model.exitCode)")
+                Text(model.title).font(.system(size: 12, weight: .semibold))
+                Text(model.subject)
                     .font(Font(Palette.mono(11)))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -194,7 +196,7 @@ struct ExplainContent: View {
             }
             switch model.status {
             case let .failed(message):
-                Text("Could not explain it: \(message). Start LM Studio's local server, or set the endpoint and model in Settings > Explain failures.")
+                Text("Could not explain it: \(message). Start LM Studio's local server, or set the endpoint and model in Settings > LLM integration.")
                     .font(.system(size: 12))
                     .foregroundStyle(Color(nsColor: Palette.failure))
                     .fixedSize(horizontal: false, vertical: true)

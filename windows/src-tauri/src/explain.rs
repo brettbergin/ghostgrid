@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ghostgrid_core::explain::{ChatStream, ChatEvent, Explanation, ExplainPrompt, FailedCommand, ModelChoice};
+use ghostgrid_core::explain::{ChatMessage, ChatStream, ChatEvent, Explanation, ModelChoice};
 use serde_json::json;
 use tauri::ipc::Channel;
 
@@ -54,10 +54,11 @@ fn pick_model(endpoint: &str, configured: &str) -> Result<String, String> {
 }
 
 impl Explainer {
-    /// Explains `failure`, sending `{why, fix, done, error}` updates on
+    /// Asks the model `messages` (a failure's or a selection's, from
+    /// `ExplainPrompt`), sending `{why, fix, done, error}` updates on
     /// `channel` until the answer is complete. Starting another for the
     /// same pane stops this one.
-    pub fn start(&self, pane: String, failure: FailedCommand, endpoint: String, model: String, channel: Channel<serde_json::Value>) {
+    pub fn start(&self, pane: String, messages: Vec<ChatMessage>, endpoint: String, model: String, channel: Channel<serde_json::Value>) {
         let stop = Arc::new(AtomicBool::new(false));
         if let Some(old) = self.running.lock().unwrap().insert(pane, stop.clone()) {
             old.store(true, Ordering::SeqCst);
@@ -69,7 +70,7 @@ impl Explainer {
             let result = (|| -> Result<(), String> {
                 let model = pick_model(&endpoint, &model)?;
                 send(json!({ "model": model, "why": "", "fix": null, "done": false }));
-                let body = ChatStream::request_body(&model, &ExplainPrompt::messages(&failure));
+                let body = ChatStream::request_body(&model, &messages);
                 let url = format!("{}/chat/completions", endpoint.trim_end_matches('/'));
                 let mut response = agent(Some(Duration::from_secs(300)))
                     .post(&url)

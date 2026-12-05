@@ -54,11 +54,16 @@ export class SettingsPanel {
     void api.setSettings(this.settings);
   }
 
-  private toggle(label: string, key: keyof Settings, help?: string): HTMLElement {
+  private toggle(label: string, key: keyof Settings, help?: string, opts: { disabled?: boolean; sub?: boolean; then?: () => void } = {}): HTMLElement {
     const input = h("input", { type: "checkbox" }) as HTMLInputElement;
     input.checked = !!this.settings[key];
-    input.addEventListener("change", () => this.set({ [key]: input.checked } as Partial<Settings>));
-    return h("label", { class: "setting" }, input, h("span", { text: label }), help ? h("span", { class: "setting-help", text: help }) : null);
+    input.disabled = !!opts.disabled;
+    input.addEventListener("change", () => {
+      this.set({ [key]: input.checked } as Partial<Settings>);
+      opts.then?.();
+    });
+    const cls = "setting" + (opts.sub ? " setting-sub" : "") + (opts.disabled ? " disabled" : "");
+    return h("label", { class: cls }, input, h("span", { text: label }), help ? h("span", { class: "setting-help", text: help }) : null);
   }
 
   private select(label: string, value: string, options: [string, string][], onChange: (v: string) => void): HTMLElement {
@@ -114,8 +119,10 @@ export class SettingsPanel {
         this.toggle("Attention grid (panes that need you grow)", "attentionGrid"),
       ),
       this.section(
-        "Explain failures",
-        this.toggle("Explain failed commands with a local model", "explainFailures"),
+        "LLM integration",
+        this.toggle("Use a local model (LLM integration)", "llmEnabled", "Off: nothing goes to a model server.", { then: () => this.render() }),
+        this.toggle("Explain a failed command right away", "explainFailures", undefined, { sub: true, disabled: !s.llmEnabled }),
+        this.toggle("Explain This in the right-click menu for selected text", "explainSelection", undefined, { sub: true, disabled: !s.llmEnabled }),
         this.text("Model server", s.modelEndpoint, "http://localhost:1234/v1", (v) => this.set({ modelEndpoint: v || "http://localhost:1234/v1" })),
         this.text("Model", s.modelName, "a loaded model (automatic)", (v) => this.set({ modelName: v })),
       ),

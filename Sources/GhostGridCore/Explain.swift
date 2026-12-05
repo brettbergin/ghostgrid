@@ -17,6 +17,26 @@ public struct FailedCommand: Equatable, Sendable {
     }
 }
 
+/// Text the user selected in a pane and asked about (right-click >
+/// Explain This).
+public struct SelectedText: Equatable, Sendable {
+    public var text: String
+    public var shell: String
+    public var directory: String?
+
+    public init(text: String, shell: String, directory: String?) {
+        self.text = text
+        self.shell = shell
+        self.directory = directory
+    }
+
+    /// Whether there is anything to explain.
+    public static func offers(_ text: String?) -> Bool {
+        guard let text else { return false }
+        return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
+
 /// Which finished commands get an explanation offered.
 public enum ExplainPolicy {
     /// Exit statuses that mean the user stopped the command (Ctrl+C,
@@ -57,14 +77,38 @@ public enum ExplainPrompt {
     it is required. /no_think
     """
 
+    static let selectionSystem = """
+    You are a terminal assistant on macOS. The user selected this text in their terminal and asked what it \
+    means. It may be a command, its output, an error or a log. Explain it plainly in a few short sentences. \
+    If it shows a problem that a shell command can fix, also give that single command, for the user's shell. \
+    Answer in exactly this format and nothing else:
+    WHY: <the explanation>
+    FIX: <one command, or NONE if no command is needed>
+    Never suggest a command that deletes data, rewrites git history or uses sudo unless the text says \
+    it is required. /no_think
+    """
+
+    /// The end of `text`, at most `maximumOutput` bytes, starting on a line.
+    static func tail(_ text: String) -> String {
+        guard text.utf8.count > maximumOutput else { return text }
+        var tail = Substring(text).utf8.suffix(maximumOutput)
+        // Start at a line boundary, and on a whole character.
+        if let newline = tail.firstIndex(of: 0x0A) { tail = tail[tail.index(after: newline)...] }
+        return "[... earlier output omitted ...]\n" + String(decoding: tail, as: UTF8.self)
+    }
+
+    public static func messages(for selection: SelectedText) -> [ChatMessage] {
+        let user = """
+        Shell: \(selection.shell)
+        Directory: \(selection.directory ?? "unknown")
+        Selected text:
+        \(tail(selection.text))
+        """
+        return [ChatMessage(role: "system", content: selectionSystem), ChatMessage(role: "user", content: user)]
+    }
+
     public static func messages(for failure: FailedCommand) -> [ChatMessage] {
-        var output = failure.output
-        if output.utf8.count > maximumOutput {
-            var tail = Substring(output).utf8.suffix(maximumOutput)
-            // Start at a line boundary, and on a whole character.
-            if let newline = tail.firstIndex(of: 0x0A) { tail = tail[tail.index(after: newline)...] }
-            output = "[... earlier output omitted ...]\n" + String(decoding: tail, as: UTF8.self)
-        }
+        let output = tail(failure.output)
         let user = """
         Shell: \(failure.shell)
         Directory: \(failure.directory ?? "unknown")

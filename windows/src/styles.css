@@ -183,6 +183,7 @@ button { font: inherit; color: inherit; }
 .explain:focus { border-color: var(--accent); }
 .explain.error { border-color: var(--red); }
 .explain-title { font-weight: 600; color: var(--red); margin-bottom: 4px; }
+.explain.selection .explain-title { color: var(--accent); }
 .explain-why { margin-bottom: 6px; }
 .explain-fix { display: block; font-family: var(--font-mono); padding: 4px 8px; background: var(--chrome); border-radius: 4px; color: var(--green); }
 .explain-fix:empty { display: none; }
@@ -226,6 +227,8 @@ button { font: inherit; color: inherit; }
 .setting.error { color: var(--red); }
 .setting-label { min-width: 210px; color: var(--muted); }
 .setting-help { color: var(--faint); }
+.setting-sub { padding-left: 24px; }
+.setting.disabled { opacity: 0.5; }
 .setting-value { color: var(--muted); }
 .setting input[type="text"], .setting select, .launcher-row input {
   font: inherit; color: var(--fg); background: var(--chrome-raised); border: 1px solid var(--faint); border-radius: 4px; padding: 3px 6px; min-width: 240px;

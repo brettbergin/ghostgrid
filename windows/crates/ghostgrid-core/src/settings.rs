@@ -27,8 +27,11 @@ const LAYOUTS: [&str; 3] = ["grid", "mainStack", "columns"];
 /// The settings file's format. 2: explaining failures is off by default.
 /// Files before it held `explainFailures: true` whether or not anyone
 /// chose it (the whole file is written on any change), so loading one
-/// turns it off once.
-pub const SETTINGS_VERSION: u32 = 2;
+/// turns it off once. 3: `llmEnabled` turns every model feature on or
+/// off; `explainFailures` and `explainSelection` are its sub-toggles.
+/// A file without `llmEnabled` takes it from `explainFailures`, the one
+/// model switch there was.
+pub const SETTINGS_VERSION: u32 = 3;
 
 fn yes() -> bool {
     true
@@ -90,10 +93,18 @@ pub struct Settings {
     /// come back, scrollback and all, on the next launch.
     #[serde(default = "yes")]
     pub keep_shells_running: bool,
-    /// Explain a failed command in the focused pane as soon as it fails.
-    /// Off unless turned on: it sends output to a model server.
+    /// LLM integration: every feature that asks the model server (explain
+    /// failures, Explain This, Explain Last Failure). Off unless turned
+    /// on: they send terminal text to a model server.
     #[serde(default)]
+    pub llm_enabled: bool,
+    /// With `llm_enabled`: explain a failed command in the focused pane
+    /// as soon as it fails.
+    #[serde(default = "yes")]
     pub explain_failures: bool,
+    /// With `llm_enabled`: right-click > Explain This on selected text.
+    #[serde(default = "yes")]
+    pub explain_selection: bool,
     /// Panes that need you or just printed grow; quiet ones shrink.
     #[serde(default = "yes")]
     pub attention_grid: bool,
@@ -131,7 +142,9 @@ impl Default for Settings {
             launcher_entries: launcher::defaults(),
             show_activity_badges: true,
             keep_shells_running: true,
-            explain_failures: false,
+            llm_enabled: false,
+            explain_failures: true,
+            explain_selection: true,
             attention_grid: true,
             model_endpoint: endpoint(),
             model_name: String::new(),
@@ -174,7 +187,9 @@ impl Settings {
             launcher_entries: field(&object, "launcherEntries", d.launcher_entries),
             show_activity_badges: field(&object, "showActivityBadges", d.show_activity_badges),
             keep_shells_running: field(&object, "keepShellsRunning", d.keep_shells_running),
+            llm_enabled: field(&object, "llmEnabled", d.llm_enabled),
             explain_failures: field(&object, "explainFailures", d.explain_failures),
+            explain_selection: field(&object, "explainSelection", d.explain_selection),
             attention_grid: field(&object, "attentionGrid", d.attention_grid),
             model_endpoint: field(&object, "modelEndpoint", d.model_endpoint),
             model_name: field(&object, "modelName", d.model_name),
@@ -185,6 +200,11 @@ impl Settings {
         };
         if field(&object, "settingsVersion", 1u32) < 2 {
             s.explain_failures = false;
+        }
+        if !object.contains_key("llmEnabled") {
+            // Before the master switch, explainFailures was the only one.
+            s.llm_enabled = s.explain_failures;
+            s.explain_failures = true;
         }
         s.pane_gap = clamped_gap(object.get("paneGap").and_then(Value::as_f64));
         s.normalize();
