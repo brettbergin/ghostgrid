@@ -63,16 +63,18 @@ struct ShellHookTests {
             .contains { FileManager.default.fileExists(atPath: $0) }
     }
 
-    /// Runs `command` in `shell` after the hook, with a stand-in `top` on
-    /// PATH that prints the TERM it was given.
+    /// Runs `command` in `shell` after the hook, with stand-ins for `top` and
+    /// `ssh` on PATH that print the TERM they were given.
     private func runAfterHook(shell: String, term: String, command: String) throws -> String {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("gg-hooks-\(UUID().uuidString)").path
         defer { try? FileManager.default.removeItem(atPath: directory) }
         try ShellHooks.install(in: directory)
         let bin = directory + "/bin"
         try FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
-        try Data("#!/bin/sh\nprintf '%s' \"$TERM\"\n".utf8).write(to: URL(fileURLWithPath: bin + "/top"))
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin + "/top")
+        for name in ["top", "ssh"] {
+            try Data("#!/bin/sh\nprintf '%s' \"$TERM\"\n".utf8).write(to: URL(fileURLWithPath: bin + "/" + name))
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin + "/" + name)
+        }
         let script = shell.hasSuffix("zsh") ? directory + "/zsh/.zshenv" : directory + "/bash/ghostgrid.bash"
         let process = Process()
         process.executableURL = URL(fileURLWithPath: shell)
@@ -99,5 +101,16 @@ struct ShellHookTests {
         #expect(try runAfterHook(shell: shell, term: "screen-256color", command: "top") == "screen-256color",
                 "\(shell): another terminal type is left alone (tmux, ssh)")
     }
-}
 
+    /// Remote hosts rarely know xterm-ghostty ("unknown terminal type",
+    /// backspace printing spaces): ssh announces xterm-256color.
+    @Test(arguments: ["/bin/zsh", "/bin/bash", "/opt/homebrew/bin/bash", "/usr/bin/bash"])
+    func sshAnnouncesATerminalEveryHostKnows(shell: String) throws {
+        guard FileManager.default.isExecutableFile(atPath: shell) else { return }
+        #expect(try runAfterHook(shell: shell, term: "xterm-ghostty", command: "ssh host") == "xterm-256color", "\(shell)")
+        #expect(try runAfterHook(shell: shell, term: "xterm-ghostty", command: "ssh host; printf ' %s' \"$TERM\"")
+            == "xterm-256color xterm-ghostty", "\(shell): the shell keeps its own TERM")
+        #expect(try runAfterHook(shell: shell, term: "tmux-256color", command: "ssh host") == "tmux-256color",
+                "\(shell): another terminal type is left alone (tmux)")
+    }
+}

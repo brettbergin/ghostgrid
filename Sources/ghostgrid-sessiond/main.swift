@@ -282,7 +282,7 @@ final class Server {
 
     func spawn(_ launch: SessionLaunch) -> Session? {
         // Everything the child needs is built before fork: after it, the
-        // child only calls chdir and execve.
+        // child only sets up its tty and calls chdir and execve.
         let argv = launch.arguments.map { strdup($0) } + [nil]
         let envp = launch.environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
         let path = strdup(launch.executable)
@@ -295,8 +295,21 @@ final class Server {
         }
         var master: Int32 = 0
         var size = winsize(ws_row: launch.rows, ws_col: launch.columns, ws_xpixel: 0, ws_ypixel: 0)
+        var attributes = termios()
         let pid = forkpty(&master, nil, nil, &size)
         if pid == 0 {
+            // UTF-8 line editing, which macOS leaves off (Ghostty sets it on
+            // the ptys it opens itself): without it the tty's own backspace
+            // (cat, read, any prompt that is not a line editor) removes one
+            // byte, not one character, and rubs out a column per byte, so
+            // deleting "é" or an emoji blanks the characters before it and
+            // leaves half a character behind. Set here, before the shell
+            // starts: zsh saves the tty's modes at startup and puts them
+            // back after every command.
+            if tcgetattr(STDIN_FILENO, &attributes) == 0 {
+                attributes.c_iflag |= tcflag_t(IUTF8)
+                _ = tcsetattr(STDIN_FILENO, TCSANOW, &attributes)
+            }
             if let directory { _ = chdir(directory) }
             signal(SIGPIPE, SIG_DFL)
             signal(SIGHUP, SIG_DFL)

@@ -479,7 +479,8 @@ upgrading libghostty-spm.
 | `custom-shader` | needs `make libghostty` (published binary has shaders off) |
 | Per-pane shell / command | one Ghostty instance per shell (package drops it) |
 | Shell integration `cursor`, `title` | package's zsh/bash integration; nushell off |
-| Shell integration `sudo`, `ssh-*` | not available (package's integration) |
+| Shell integration `ssh-env` | always on in zsh/bash: `ssh` announces `xterm-256color` (ghostgrid's hook) |
+| Shell integration `sudo`, `ssh-terminfo` | not available (package's integration) |
 | Cmd+click links | LinkPolicy: http(s), mailto, file, existing paths |
 | Search (Cmd+F, Return / Shift+Return, Esc) | SearchBarView |
 | Bell | border flash; Dock bounce in the background |

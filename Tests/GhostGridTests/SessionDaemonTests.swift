@@ -132,6 +132,42 @@
             #expect(late.receive { $0.contains(.failure("no such session")) }.contains(.failure("no such session")))
         }
 
+        /// A shell's tty edits UTF-8 by character (iutf8): backspace over a
+        /// multibyte character removes all of it and rubs out one column.
+        @Test func aShellsTtyErasesWholeCharacters() throws {
+            let helper = try #require(Self.helper, "ghostgrid-sessiond was not built next to the tests")
+            let socket = "/tmp/gg-test-u-\(getpid()).sock"
+            let daemon = Process()
+            daemon.executableURL = URL(fileURLWithPath: helper)
+            daemon.arguments = ["--socket", socket]
+            daemon.standardError = FileHandle.nullDevice
+            try daemon.run()
+            defer {
+                daemon.terminate()
+                unlink(socket)
+            }
+            var client: Client?
+            for _ in 0..<50 where client == nil {
+                usleep(50000)
+                client = Client(socket: socket)
+            }
+            let pane = try #require(client, "sessiond did not start listening")
+            pane.send(.hello(version: SessionMessage.protocolVersion))
+            pane.send(.create(SessionLaunch(
+                id: "u1", executable: "/bin/sh",
+                arguments: ["sh", "-c", "stty -a; echo ready-marker; read line; printf '<%s>\\n' \"$line\""],
+                environment: ["PATH": "/usr/bin:/bin", "TERM": "xterm"], workingDirectory: "/tmp",
+            )))
+            let modes = Self.output(pane.receive { Self.output($0).contains("ready-marker") })
+            #expect(modes.contains(" iutf8"), "the tty is in UTF-8 mode")
+            #expect(!modes.contains("-iutf8"))
+
+            // "aé", backspace, "b": the tty's own line editing leaves "ab".
+            pane.send(.input(Data("a\u{E9}\u{7F}b\n".utf8)))
+            let line = Self.output(pane.receive { Self.output($0).contains(">") })
+            #expect(line.contains("<ab>"))
+        }
+
         /// Stopped by a signal, the helper logs who sent it.
         @Test func aSignalIsLoggedWithItsSender() throws {
             let helper = try #require(Self.helper)

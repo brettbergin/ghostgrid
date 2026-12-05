@@ -37,6 +37,23 @@ public enum ShellHooks {
     fi
     """#
 
+    /// Most hosts have no xterm-ghostty in their terminal database, so a
+    /// shell there starts with "unknown terminal type" and edits its line
+    /// blind: backspace prints spaces, `clear` fails. ssh from a pane
+    /// announces xterm-256color instead, which every host knows and
+    /// Ghostty speaks (what Ghostty's own `ssh-env` feature does). A TERM
+    /// that is not Ghostty's (tmux) is left alone; an alias or function of
+    /// the user's own, set later in their startup files, still wins.
+    static let sshTerminal = #"""
+    ssh() {
+        if [[ "${TERM:-}" == xterm-ghostty ]]; then
+            TERM=xterm-256color command ssh "$@"
+        else
+            command ssh "$@"
+        fi
+    }
+    """#
+
     static let zshenv = """
     # ghostgrid: Ghostty's zsh integration, then a hook reporting each
     # command line (commands as blocks). Generated; edits are overwritten.
@@ -53,6 +70,8 @@ public enum ShellHooks {
     \(reportFunction)
 
     \(setuidTerminal)
+
+    \(sshTerminal)
 
     if [[ -o interactive ]]; then
         autoload -Uz add-zsh-hook && add-zsh-hook preexec _ghostgrid_report_command
@@ -71,6 +90,8 @@ public enum ShellHooks {
     \(reportFunction)
 
     \(setuidTerminal)
+
+    \(sshTerminal)
 
     if [[ $- == *i* ]]; then
         preexec_functions+=(_ghostgrid_report_command)
