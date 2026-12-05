@@ -12,6 +12,8 @@ final class PaneHeaderView: NSView {
     private let branchIcon = NSImageView()
     private let branchLabel = NSTextField(labelWithString: "")
     let badge = ActivityBadgeView()
+    /// The X at the right end: closes this pane (like Close Pane, Cmd+W).
+    let closeButton = PaneCloseButton()
 
     var isFocused = false { didSet { restyle() } }
     /// Broadcast typing is on: the header turns red and says so.
@@ -21,6 +23,11 @@ final class PaneHeaderView: NSView {
     enum DragPhase { case began, moved, ended }
     /// A click on the header (focuses the pane).
     var onPress: (() -> Void)?
+    /// The close X was clicked.
+    var onClose: (() -> Void)? {
+        get { closeButton.onClick }
+        set { closeButton.onClick = newValue }
+    }
     /// Dragging the header, in window coordinates (swaps panes on drop).
     var onDrag: ((DragPhase, NSPoint) -> Void)?
     private var pressAt: NSPoint?
@@ -49,9 +56,10 @@ final class PaneHeaderView: NSView {
         left.setCustomSpacing(3, after: branchIcon)
         broadcastLabel.font = .monospacedSystemFont(ofSize: 10, weight: .bold)
         broadcastLabel.textColor = Palette.card
-        let row = NSStackView(views: [left, NSView(), broadcastLabel, badge])
+        let row = NSStackView(views: [left, NSView(), broadcastLabel, badge, closeButton])
         row.spacing = 8
-        row.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 8)
+        row.setCustomSpacing(6, after: badge)
+        row.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 5)
         row.translatesAutoresizingMaskIntoConstraints = false
         addSubview(row)
         NSLayoutConstraint.activate([
@@ -126,6 +134,7 @@ final class PaneHeaderView: NSView {
             layer?.backgroundColor = Palette.failure.withAlphaComponent(isFocused ? 0.95 : 0.75).cgColor
             for label in [shellLabel, pathLabel, branchLabel] { label.textColor = Palette.card }
             branchIcon.contentTintColor = Palette.card
+            closeButton.restingTint = Palette.card
             return
         }
         layer?.backgroundColor = Palette.card.withAlphaComponent(0.85).cgColor
@@ -133,6 +142,79 @@ final class PaneHeaderView: NSView {
         pathLabel.textColor = isFocused ? Palette.text : Palette.subtext
         branchLabel.textColor = Palette.subtext
         branchIcon.contentTintColor = Palette.subtext
+        closeButton.restingTint = Palette.subtext
+    }
+}
+
+/// A small X that closes its pane: at the right end of the pane header,
+/// or alone in the pane's top-right corner when headers are off. Brightens
+/// with a soft red backing under the pointer.
+@MainActor
+final class PaneCloseButton: NSButton {
+    static let side: CGFloat = 18
+
+    var onClick: (() -> Void)?
+    /// The X's color when the pointer is elsewhere.
+    var restingTint = Palette.subtext { didSet { restyle() } }
+    private var hovering = false { didSet { if hovering != oldValue { restyle() } } }
+
+    init() {
+        super.init(frame: CGRect(x: 0, y: 0, width: Self.side, height: Self.side))
+        bezelStyle = .regularSquare
+        isBordered = false
+        title = ""
+        image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close Pane")
+        imagePosition = .imageOnly
+        symbolConfiguration = .init(pointSize: 9, weight: .bold)
+        toolTip = "Close Pane"
+        setAccessibilityLabel("Close Pane")
+        wantsLayer = true
+        layer?.cornerRadius = 4
+        target = self
+        action = #selector(clicked)
+        translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            widthAnchor.constraint(equalToConstant: Self.side),
+            heightAnchor.constraint(equalToConstant: Self.side),
+        ])
+        setContentHuggingPriority(.required, for: .horizontal)
+        setContentCompressionResistancePriority(.required, for: .horizontal)
+        restyle()
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    /// One click closes the pane even when its window is not key.
+    override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    @objc private func clicked() { onClick?() }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .arrow)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                       owner: self, userInfo: nil))
+    }
+
+    override func mouseEntered(with _: NSEvent) { hovering = true }
+    override func mouseExited(with _: NSEvent) { hovering = false }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        hovering = false
+    }
+
+    private func restyle() {
+        contentTintColor = hovering ? Palette.text : restingTint
+        layer?.backgroundColor = hovering ? Palette.failure.withAlphaComponent(0.35).cgColor : nil
     }
 }
 

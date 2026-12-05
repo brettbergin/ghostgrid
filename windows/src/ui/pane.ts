@@ -12,7 +12,7 @@ import { Terminal } from "@xterm/xterm";
 import { activityLabel, forFinishedCommand, type PaneActivity } from "../core/paneActivity";
 import { api, Channel, type ExplainUpdate, type LaunchApp, type PaneEvent, type SavedPane, type Settings, type ShellChoice, type TerminalConfig } from "../ipc";
 import { ChoiceMenu } from "./choiceMenu";
-import { h } from "./dom";
+import { h, ICONS, svgIcon } from "./dom";
 import { LinkProvider } from "./links";
 import { xtermOptions, xtermTheme } from "./theme";
 
@@ -104,9 +104,10 @@ export class PaneView {
       this.headerBranch,
       h("span", { class: "header-spacer" }),
       this.headerBadge,
+      this.closeButton("pane-close"),
     );
     this.host = h("div", { class: "term-host" });
-    this.body = h("div", { class: "pane-body" }, this.host, h("div", { class: "pane-dim" }), this.cornerBadge);
+    this.body = h("div", { class: "pane-body" }, this.host, h("div", { class: "pane-dim" }), this.cornerBadge, this.closeButton("pane-close corner"));
     this.el = h("div", { class: "pane" }, this.header, this.body, h("div", { class: "pane-flash" }));
     this.header.addEventListener("pointerdown", (e) => this.hostApi.headerPointerDown(this, e));
     this.el.addEventListener("pointerdown", () => this.hostApi.focusPane(this), true);
@@ -124,6 +125,19 @@ export class PaneView {
       this.startShell(start.shell, start.sessionId ?? null, start.app ?? null);
     }
     this.updateHeader();
+  }
+
+  /** The X in the pane's top-right corner: closes it like Close Pane. */
+  private closeButton(className: string): HTMLButtonElement {
+    const button = h("button", { class: className, title: "Close pane" }, svgIcon(ICONS.close, 10));
+    button.setAttribute("aria-label", "Close pane");
+    // Not a header drag, and not a click into the terminal.
+    button.addEventListener("pointerdown", (e) => e.stopPropagation());
+    button.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.hostApi.closePane(this, true);
+    });
+    return button;
   }
 
   /** The pane moved to another tab: from now on it answers to that one. */

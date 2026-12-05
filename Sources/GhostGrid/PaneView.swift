@@ -169,6 +169,12 @@ final class PaneView: NSView {
     private var header: PaneHeaderView?
     /// The activity badge when headers are off: a pill in the corner.
     private var cornerBadge: ActivityBadgeView?
+    /// The close X when headers are off: alone in the top-right corner,
+    /// shown while the pointer is over the pane so it hides no text.
+    private var cornerClose: PaneCloseButton?
+    private var pointerInside = false {
+        didSet { if pointerInside != oldValue { updateCornerClose() } }
+    }
     private var branch: String?
     /// Something that happened while you were not looking at this pane.
     private(set) var activity: PaneActivity? {
@@ -188,6 +194,8 @@ final class PaneView: NSView {
     var onFocus: ((PaneView) -> Void)?
     var onTitleChange: ((PaneView) -> Void)?
     var onExit: ((PaneView) -> Void)?
+    /// The pane's close X was clicked (GridView closes it like Close Pane).
+    var onCloseRequest: ((PaneView) -> Void)?
     /// The header is being dragged (to swap panes), in window coordinates.
     var onHeaderDrag: ((PaneView, PaneHeaderView.DragPhase, NSPoint) -> Void)?
 
@@ -638,10 +646,41 @@ final class PaneView: NSView {
 
     private func layoutChrome(for size: CGSize) {
         header?.frame = CGRect(x: 0, y: 0, width: size.width, height: PaneHeaderView.height)
+        var right = size.width - 8
+        if let cornerClose {
+            let side = PaneCloseButton.side
+            cornerClose.frame = CGRect(x: right - side, y: 6, width: side, height: side)
+            right -= side + 6
+        }
         if let cornerBadge {
             let fit = cornerBadge.fittingSize
-            cornerBadge.frame = CGRect(x: size.width - fit.width - 8, y: 8, width: fit.width, height: fit.height)
+            cornerBadge.frame = CGRect(x: right - fit.width, y: 8, width: fit.width, height: fit.height)
         }
+    }
+
+    /// The corner X shows while the pointer is over the pane, and not
+    /// while the search bar (which sits in the same corner) is open.
+    private func updateCornerClose() {
+        cornerClose?.isHidden = !pointerInside || searchBar != nil
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas where area.userInfo?["ghostgrid.pane.hover"] != nil { removeTrackingArea(area) }
+        addTrackingArea(NSTrackingArea(
+            rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self, userInfo: ["ghostgrid.pane.hover": true],
+        ))
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        guard event.trackingArea?.userInfo?["ghostgrid.pane.hover"] != nil else { return super.mouseEntered(with: event) }
+        pointerInside = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        guard event.trackingArea?.userInfo?["ghostgrid.pane.hover"] != nil else { return super.mouseExited(with: event) }
+        pointerInside = false
     }
 
     @objc private func settingsChanged() {
@@ -659,6 +698,10 @@ final class PaneView: NSView {
             view.isFocused = isFocusedPane
             view.isBroadcasting = isBroadcasting
             view.onPress = { [weak self] in self?.focus() }
+            view.onClose = { [weak self] in
+                guard let self else { return }
+                onCloseRequest?(self)
+            }
             view.onDrag = { [weak self] phase, point in
                 guard let self else { return }
                 onHeaderDrag?(self, phase, point)
@@ -676,6 +719,21 @@ final class PaneView: NSView {
             let badge = ActivityBadgeView()
             addSubview(badge)
             cornerBadge = badge
+        }
+        if wantsHeader, let button = cornerClose {
+            button.removeFromSuperview()
+            cornerClose = nil
+        } else if !wantsHeader, cornerClose == nil {
+            let button = PaneCloseButton()
+            button.translatesAutoresizingMaskIntoConstraints = true
+            button.restingTint = Palette.subtext
+            button.onClick = { [weak self] in
+                guard let self else { return }
+                onCloseRequest?(self)
+            }
+            addSubview(button) // above the terminal and the dim layer
+            cornerClose = button
+            updateCornerClose()
         }
         if !settings.showActivityBadges { activity = nil }
         (header?.badge ?? cornerBadge)?.activity = activity
@@ -923,6 +981,7 @@ final class PaneView: NSView {
             searchBar = bar
             addSubview(bar)
             layoutSearchBar()
+            updateCornerClose()
         }
         if let needle, !needle.isEmpty { searchBar?.text = needle }
         window?.makeFirstResponder(searchBar?.field)
@@ -932,6 +991,7 @@ final class PaneView: NSView {
         guard let bar = searchBar else { return }
         searchBar = nil
         bar.removeFromSuperview()
+        updateCornerClose()
         window?.makeFirstResponder(terminal)
     }
 

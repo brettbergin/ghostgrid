@@ -134,6 +134,14 @@ button { font: inherit; color: inherit; }
 .badge.failed { background: color-mix(in srgb, var(--red) 25%, transparent); color: var(--red); }
 .badge.corner { position: absolute; top: 6px; right: 8px; display: none; }
 .pane.headers-off .badge.corner:not(:empty) { display: inline; }
+.pane-close {
+  width: 18px; height: 18px; flex: none; margin-right: -3px; padding: 0; border: 0; border-radius: 4px;
+  background: transparent; color: var(--muted); display: grid; place-items: center; cursor: default;
+}
+.pane-close:hover { background: color-mix(in srgb, var(--red) 35%, transparent); color: var(--fg); }
+.pane-close.corner { position: absolute; top: 5px; right: 8px; margin: 0; display: none; z-index: 2; }
+.pane.headers-off:hover .pane-close.corner { display: grid; }
+.pane.headers-off .badge.corner { right: 32px; }
 
 .splitter { position: absolute; z-index: 3; }
 .splitter.vertical { cursor: col-resize; }
