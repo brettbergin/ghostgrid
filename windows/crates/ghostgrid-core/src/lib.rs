@@ -12,3 +12,4 @@ pub mod quit_sender;
 pub mod session;
 pub mod settings;
 pub mod shells;
+pub mod stats;

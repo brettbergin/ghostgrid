@@ -67,6 +67,15 @@ enum LocalModel {
         }
     }
 
+    /// The model the server at `endpoint` would be asked (the footer shows
+    /// it when Settings names none).
+    static func firstModel(endpoint: String) async throws -> String {
+        guard let base = URL(string: endpoint.hasSuffix("/") ? String(endpoint.dropLast()) : endpoint) else {
+            throw Failure(message: "the model endpoint \"\(endpoint)\" is not a URL")
+        }
+        return try await firstModel(at: base)
+    }
+
     /// The model to ask when Settings names none: with LM Studio, a loaded
     /// one (see ModelChoice); with another OpenAI-style server, its first
     /// chat model.

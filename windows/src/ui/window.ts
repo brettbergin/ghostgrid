@@ -11,6 +11,7 @@ import { normalizedTabName, TabStrip, tabBadgeSince, tabColors, tabColorTitle, t
 import { api, on, type InitData, type SavedPane, type SavedTab, type SavedWindow, type Settings, type ShellChoice, type TerminalConfig } from "../ipc";
 import { BlocksPanel } from "./blocks";
 import { enableDebug } from "./debug";
+import { Footer } from "./footer";
 import { debounce, h, ICONS, svgIcon } from "./dom";
 import { TabGrid, type GridHost } from "./grid";
 import { closeMenus, showMenu, type MenuItem } from "./menu";
@@ -26,6 +27,7 @@ export class WindowController implements GridHost {
   private tabBar: TabBar;
   private gridArea: HTMLDivElement;
   private banner: HTMLDivElement;
+  private footer: Footer;
   private maximizeButton: HTMLButtonElement;
   private settings: Settings;
   private config: TerminalConfig;
@@ -79,7 +81,9 @@ export class WindowController implements GridHost {
     });
     this.gridArea = h("div", { class: "grid-area" });
     this.banner = h("div", { class: "banner hidden" });
-    root.append(titlebar, this.banner, this.gridArea);
+    // Its update note opens the same banner as the daily check.
+    this.footer = new Footer(this.settings, (version) => this.showUpdate(version));
+    root.append(titlebar, this.banner, this.gridArea, this.footer.el);
 
     window.addEventListener("keydown", (e) => this.keydown(e), true);
     window.addEventListener("focus", () => this.windowFocused());
@@ -605,6 +609,7 @@ export class WindowController implements GridHost {
     this.settings = settings;
     applyAccent(settings.accentColor);
     for (const grid of this.tabs.tabs) grid.applySettings();
+    this.footer.apply(settings);
     this.settingsPanel?.update(settings);
     this.refresh();
   }

@@ -83,6 +83,17 @@ final class GhostGridSettings: ObservableObject {
         didSet { save(explainSelection, "explainSelection") }
     }
 
+    /// With llmEnabled: the footer names the model it asks.
+    @Published var footerShowsModel: Bool {
+        didSet { save(footerShowsModel, "footerShowsModel") }
+    }
+
+    /// The footer along each window's bottom: a new version, CPU, memory,
+    /// network and the time.
+    @Published var showFooter: Bool {
+        didSet { save(showFooter, "showFooter") }
+    }
+
     /// The local model server (OpenAI-style API; LM Studio's by default).
     @Published var modelEndpoint: String {
         didSet { save(modelEndpoint, "modelEndpoint") }
@@ -128,6 +139,8 @@ final class GhostGridSettings: ObservableObject {
             defaults.set(true, forKey: "explainFailures")
         }
         explainSelection = defaults.object(forKey: "explainSelection") as? Bool ?? true
+        footerShowsModel = defaults.object(forKey: "footerShowsModel") as? Bool ?? true
+        showFooter = defaults.object(forKey: "showFooter") as? Bool ?? true
         attentionGrid = defaults.object(forKey: "attentionGrid") as? Bool ?? true
         modelEndpoint = defaults.string(forKey: "modelEndpoint") ?? "http://localhost:1234/v1"
         modelName = defaults.string(forKey: "modelName") ?? ""
@@ -199,6 +212,7 @@ struct SettingsView: View {
                 Group {
                     Toggle("Explain a failed command right away", isOn: $settings.explainFailures)
                     Toggle("Explain This in the right-click menu for selected text", isOn: $settings.explainSelection)
+                    Toggle("Show the model in the footer", isOn: $settings.footerShowsModel)
                 }
                 .padding(.leading, 18)
                 .disabled(!settings.llmEnabled)
@@ -207,7 +221,7 @@ struct SettingsView: View {
             } header: {
                 Text("LLM integration")
             } footer: {
-                Text("Off: nothing goes to a model server. On: when a command fails in the pane you are working in, its command line and the end of its output go to this model server, and a panel says why it failed and suggests a fix. Pane > Explain Last Failure (Cmd+Shift+E) does it on demand and focuses the panel: Return runs the fix, Escape dismisses. Right-click selected text > Explain This asks what it means. The default is LM Studio's local server; output only leaves this Mac if you point it at another machine.")
+                Text("Off: nothing goes to a model server. On: when a command fails in the pane you are working in, its command line and the end of its output go to this model server, and a panel says why it failed and suggests a fix. Pane > Explain Last Failure (Cmd+Shift+E) does it on demand and focuses the panel: Return runs the fix, Escape dismisses. Right-click selected text > Explain This asks what it means. The footer can name the model in use (the one named here, else the one the server has loaded, looked up once a minute). The default is LM Studio's local server; output only leaves this Mac if you point it at another machine.")
                     .foregroundStyle(.secondary)
             }
 
@@ -217,6 +231,15 @@ struct SettingsView: View {
                 Text("Shells")
             } footer: {
                 Text("A background helper (ghostgrid-sessiond) owns every pane's shell. With this on, quitting ghostgrid leaves shells, their scrollback and running programs going, and the next launch brings the windows back attached to them. Closing a pane or a window always ends its shells.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Show the footer", isOn: $settings.showFooter)
+            } header: {
+                Text("Footer")
+            } footer: {
+                Text("A bar along the bottom of each window: a new ghostgrid version when there is one (click it to install), the LLM model when LLM integration is on, CPU, memory used, network traffic per second, and the time. Updated every two seconds while it shows.")
                     .foregroundStyle(.secondary)
             }
 

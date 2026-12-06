@@ -105,6 +105,13 @@ pub struct Settings {
     /// With `llm_enabled`: right-click > Explain This on selected text.
     #[serde(default = "yes")]
     pub explain_selection: bool,
+    /// With `llm_enabled`: the footer names the model it asks.
+    #[serde(default = "yes")]
+    pub footer_shows_model: bool,
+    /// The footer along each window's bottom: a new version, CPU, memory,
+    /// network and the time.
+    #[serde(default = "yes")]
+    pub show_footer: bool,
     /// Panes that need you or just printed grow; quiet ones shrink.
     #[serde(default = "yes")]
     pub attention_grid: bool,
@@ -145,6 +152,8 @@ impl Default for Settings {
             llm_enabled: false,
             explain_failures: true,
             explain_selection: true,
+            footer_shows_model: true,
+            show_footer: true,
             attention_grid: true,
             model_endpoint: endpoint(),
             model_name: String::new(),
@@ -190,6 +199,8 @@ impl Settings {
             llm_enabled: field(&object, "llmEnabled", d.llm_enabled),
             explain_failures: field(&object, "explainFailures", d.explain_failures),
             explain_selection: field(&object, "explainSelection", d.explain_selection),
+            footer_shows_model: field(&object, "footerShowsModel", d.footer_shows_model),
+            show_footer: field(&object, "showFooter", d.show_footer),
             attention_grid: field(&object, "attentionGrid", d.attention_grid),
             model_endpoint: field(&object, "modelEndpoint", d.model_endpoint),
             model_name: field(&object, "modelName", d.model_name),

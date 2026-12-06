@@ -12,6 +12,8 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 const PUBKEY: Option<&str> = option_env!("GHOSTGRID_UPDATER_PUBKEY");
 const ENDPOINT: &str = "https://github.com/brettbergin/ghostgrid/releases/latest/download/latest-windows.json";
 const DAY: f64 = 86_400.0;
+/// How often the footer's "new version" note looks again (quietly).
+const FOOTER_PROBE: f64 = 6.0 * 3600.0;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -43,7 +45,10 @@ pub async fn check(handle: &AppHandle) -> Result<Option<UpdateInfo>, String> {
         return Err("this build of ghostgrid has no update key, so it does not update itself".into());
     }
     let update = find(handle).await?;
-    Ok(update.map(|u| UpdateInfo { version: u.version.clone(), notes: u.body.clone() }))
+    let info = update.map(|u| UpdateInfo { version: u.version.clone(), notes: u.body.clone() });
+    // The footer shows it until a check finds none.
+    *handle.state::<crate::App>().available_update.lock().unwrap() = info.as_ref().map(|u| u.version.clone());
+    Ok(info)
 }
 
 pub async fn install(handle: &AppHandle) -> Result<(), String> {
@@ -53,13 +58,16 @@ pub async fn install(handle: &AppHandle) -> Result<(), String> {
 }
 
 /// The daily check: on launch when the last one was a day ago or more,
-/// telling every window when there is an update.
+/// telling every window when there is an update. In between, a quiet look
+/// on launch and every six hours keeps the footer's note current (no
+/// banner; the daily check still offers the update).
 pub fn schedule(handle: &AppHandle) {
     if !configured() {
         return;
     }
     let handle = handle.clone();
     tauri::async_runtime::spawn(async move {
+        let mut last_probe: Option<f64> = None;
         loop {
             let app = handle.state::<crate::App>();
             let mut settings = app.store.settings();
@@ -67,9 +75,13 @@ pub fn schedule(handle: &AppHandle) {
             if settings.check_for_updates && settings.last_update_check.is_none_or(|last| now - last >= DAY) {
                 settings.last_update_check = Some(now);
                 app.store.set_settings(settings);
+                last_probe = Some(now);
                 if let Ok(Some(update)) = check(&handle).await {
                     let _ = handle.emit("update-available", update);
                 }
+            } else if settings.check_for_updates && last_probe.is_none_or(|last| now - last >= FOOTER_PROBE) {
+                last_probe = Some(now);
+                let _ = check(&handle).await;
             }
             tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
         }

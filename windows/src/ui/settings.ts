@@ -114,6 +114,10 @@ export class SettingsPanel {
         this.select("Animations", s.animationStyle, animationStyles.map((a) => [a, animationTitle(a)]), (v) => this.set({ animationStyle: v })),
       ),
       this.section(
+        "Footer",
+        this.toggle("Show the footer", "showFooter", "A new ghostgrid version (click to install), the LLM model when LLM integration is on, CPU, memory, network per second and the time. Updated every two seconds while it shows."),
+      ),
+      this.section(
         "Grid",
         this.select("New windows use", s.defaultLayout, layoutModes.map((m) => [m, layoutTitle(m)]), (v) => this.set({ defaultLayout: v })),
         this.toggle("Attention grid (panes that need you grow)", "attentionGrid"),
@@ -123,6 +127,7 @@ export class SettingsPanel {
         this.toggle("Use a local model (LLM integration)", "llmEnabled", "Off: nothing goes to a model server.", { then: () => this.render() }),
         this.toggle("Explain a failed command right away", "explainFailures", undefined, { sub: true, disabled: !s.llmEnabled }),
         this.toggle("Explain This in the right-click menu for selected text", "explainSelection", undefined, { sub: true, disabled: !s.llmEnabled }),
+        this.toggle("Show the model in the footer", "footerShowsModel", undefined, { sub: true, disabled: !s.llmEnabled }),
         this.text("Model server", s.modelEndpoint, "http://localhost:1234/v1", (v) => this.set({ modelEndpoint: v || "http://localhost:1234/v1" })),
         this.text("Model", s.modelName, "a loaded model (automatic)", (v) => this.set({ modelName: v })),
       ),

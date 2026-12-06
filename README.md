@@ -81,6 +81,11 @@ brew install --cask brettbergin/tap/ghostgrid
 - **Attention grid.** A pane that is waiting for you (a bell, a
   notification from an agent, a long command finishing) grows a little
   until you focus it. Nothing else moves the grid.
+- **Footer.** A thin bar along the bottom of each window shows a new
+  ghostgrid version when there is one (click it to install), the model LLM
+  integration uses (when it is on), then CPU, memory in use, network
+  traffic per second and the time. It samples every two seconds only while
+  it shows; turn it off in Settings > Footer.
 
 ### Working across panes
 
@@ -212,6 +217,9 @@ feature that asks the model, and each feature has its own toggle under it:
 - **Explain This.** Select any text in a pane (a command, an error, a
   log), right-click and choose **Explain This**. The panel says what it
   means and, when a command would fix a problem it shows, that command.
+- **Model in the footer.** The footer names the model in use: the one set
+  in Settings, else the one the server has loaded (looked up once a
+  minute), or "no model" when none is.
 - **Copy and Run.** A suggested command has **Copy** and **Run** buttons
   to its right: Copy puts it on the clipboard, and Run types it into the
   pane and runs it, as Return does. From the keyboard: Cmd+Shift+E
