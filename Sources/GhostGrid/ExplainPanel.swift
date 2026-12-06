@@ -237,12 +237,14 @@ struct ExplainContent: View {
                         } label: {
                             Label(model.copied ? "Copied" : "Copy", systemImage: model.copied ? "checkmark" : "doc.on.doc")
                         }
+                        .buttonStyle(FixButtonStyle())
                         .help("Copy the command")
                         Button {
                             model.run?(fix)
                         } label: {
                             Label("Run", systemImage: "play.fill")
                         }
+                        .buttonStyle(FixButtonStyle())
                         .help("Run the command in this pane (Return)")
                         .disabled(model.status != .done)
                     }
@@ -265,5 +267,25 @@ struct ExplainContent: View {
             return model.explanation.fix == nil ? "esc  dismiss" : "return  run the fix     esc  dismiss     any other key  back to the shell"
         }
         return "Cmd+Shift+E  to act on it     (keys keep going to the shell)"
+    }
+}
+
+/// Copy and Run beside a suggested command: one explicit look, so neither
+/// reads as disabled against the dark panel (the system bordered style
+/// drew Copy greyed out). Dimmed only when actually disabled.
+struct FixButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(Color(nsColor: Palette.text))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 5)
+                .fill(Color.white.opacity(configuration.isPressed ? 0.22 : 0.12)))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.white.opacity(0.18)))
+            .opacity(isEnabled ? 1 : 0.4)
+            .contentShape(Rectangle())
     }
 }
