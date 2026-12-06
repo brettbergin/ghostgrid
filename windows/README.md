@@ -340,7 +340,8 @@ fix it. The answer streams in as the model writes it.
   is off.
 - A suggested command has Copy and Run buttons to its right: Copy puts it
   on the clipboard, Run types it into this pane and runs it (as Return
-  does).
+  does). With the panel focused (Ctrl+Shift+E), Ctrl+C (or Ctrl+Shift+C)
+  copies it.
 - The panel goes away when the next command starts.
 - Interrupted commands are not explained: Ctrl+C (exit 130, or Windows'
   STATUS_CONTROL_C_EXIT), Ctrl+Z and terminated ones. Neither are

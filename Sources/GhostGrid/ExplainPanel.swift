@@ -133,7 +133,8 @@ final class ExplainModel: ObservableObject {
 /// and a fix), or after right-click > Explain This on selected text. It does not take the keyboard by itself, so typing goes on in
 /// the shell and a reflexive Return never runs a suggested command. Once
 /// focused (Pane > Explain Last Failure, or a click): Return runs the fix,
-/// Escape dismisses, any other key dismisses and goes to the shell.
+/// Cmd+C copies it, Escape dismisses, any other key dismisses and goes to the
+/// shell.
 @MainActor
 final class ExplainPanelView: NSView {
     let model: ExplainModel
@@ -182,7 +183,27 @@ final class ExplainPanelView: NSView {
         window?.makeFirstResponder(self)
     }
 
+    /// Cmd+C while focused: copies the suggested command (it is not a menu
+    /// item, so it would otherwise reach keyDown as a plain key).
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard event.type == .keyDown, window?.firstResponder === self, isCopy(event) else {
+            return super.performKeyEquivalent(with: event)
+        }
+        copyOrBeep()
+        return true
+    }
+
+    private func isCopy(_ event: NSEvent) -> Bool {
+        event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+            && event.charactersIgnoringModifiers?.lowercased() == "c"
+    }
+
+    private func copyOrBeep() {
+        if model.explanation.fix != nil { model.copyFix() } else { NSSound.beep() }
+    }
+
     override func keyDown(with event: NSEvent) {
+        if isCopy(event) { return copyOrBeep() }
         switch event.keyCode {
         case 36, 76: // Return, keypad Enter
             if model.status == .done, let fix = model.explanation.fix { onRun?(fix) } else { NSSound.beep() }
@@ -264,7 +285,7 @@ struct ExplainContent: View {
 
     private var hint: String {
         if model.isFocused {
-            return model.explanation.fix == nil ? "esc  dismiss" : "return  run the fix     esc  dismiss     any other key  back to the shell"
+            return model.explanation.fix == nil ? "esc  dismiss" : "return  run the fix     cmd+c  copy it     esc  dismiss     any other key  back to the shell"
         }
         return "Cmd+Shift+E  to act on it     (keys keep going to the shell)"
     }
