@@ -81,11 +81,12 @@ brew install --cask brettbergin/tap/ghostgrid
 - **Attention grid.** A pane that is waiting for you (a bell, a
   notification from an agent, a long command finishing) grows a little
   until you focus it. Nothing else moves the grid.
-- **Footer.** A thin bar along the bottom of each window shows a new
-  ghostgrid version when there is one (click it to install), the model LLM
-  integration uses (when it is on), then CPU, memory in use, network
-  traffic per second and the time. It samples every two seconds only while
-  it shows; turn it off in Settings > Footer.
+- **Footer.** A thin bar along the bottom of each window shows the
+  ghostgrid version you are running, a new version when there is one
+  (click it to install), the model LLM integration uses (when it is on),
+  then CPU, memory in use, network traffic per second and the time. It
+  samples every two seconds only while it shows; turn it off in
+  Settings > Footer.
 
 ### Working across panes
 

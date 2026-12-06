@@ -1,7 +1,8 @@
-// The footer along the bottom of each window: a new version when there is
-// one, the model the LLM integration uses (optional), then CPU, memory,
-// network and the time. Settings > Footer turns it off; while it is off, or
-// the window is minimized, nothing is sampled.
+// The footer along the bottom of each window: the running version, a new
+// version when there is one, the model the LLM integration uses
+// (optional), then CPU, memory, network and the time. Settings > Footer
+// turns it off; while it is off, or the window is minimized, nothing is
+// sampled.
 import { formatMemory, formatPercent, formatRate, formatTime } from "../core/footer";
 import { api, type FooterStatus, type Settings } from "../ipc";
 import { h } from "./dom";
@@ -21,8 +22,10 @@ export class Footer {
   private modelTimer: number | null = null;
   private settings: Settings;
 
-  constructor(settings: Settings, private install: (version: string) => void) {
+  constructor(settings: Settings, current: string, private install: (version: string) => void) {
     this.settings = settings;
+    const running = h("span", { class: "footer-item", text: `v${current}` });
+    running.title = `ghostgrid ${current}`;
     this.update = h("button", { class: "footer-update hidden" });
     this.model = h("span", { class: "footer-item hidden" });
     this.cpu = item("CPU");
@@ -30,7 +33,7 @@ export class Footer {
     this.network = item("NET", "Network: received and sent per second, physical adapters");
     this.time = h("span", { class: "footer-item" });
     this.cpu.title = "CPU, all cores";
-    this.el = h("div", { class: "footer" }, this.update, this.model, h("span", { class: "footer-spacer" }), this.cpu, this.memory, this.network, this.time);
+    this.el = h("div", { class: "footer" }, running, this.update, this.model, h("span", { class: "footer-spacer" }), this.cpu, this.memory, this.network, this.time);
     document.addEventListener("visibilitychange", () => this.apply(this.settings));
     this.apply(settings);
   }

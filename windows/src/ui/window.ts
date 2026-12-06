@@ -82,7 +82,7 @@ export class WindowController implements GridHost {
     this.gridArea = h("div", { class: "grid-area" });
     this.banner = h("div", { class: "banner hidden" });
     // Its update note opens the same banner as the daily check.
-    this.footer = new Footer(this.settings, (version) => this.showUpdate(version));
+    this.footer = new Footer(this.settings, this.data.version, (version) => this.showUpdate(version));
     root.append(titlebar, this.banner, this.gridArea, this.footer.el);
 
     window.addEventListener("keydown", (e) => this.keydown(e), true);

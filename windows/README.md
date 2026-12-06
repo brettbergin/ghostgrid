@@ -462,10 +462,11 @@ applied immediately in every window. Escape or Done closes it.
 - **Panes**: headers, activity badges, the gap between panes (0-24 px),
   and Animations: Springy (default), Smooth (no overshoot), or Off.
 - **Grid**: the layout new tabs start with, and the attention grid.
-- **Footer**: the bar along each window's bottom: a new version (click to
-  install), the LLM model (LLM integration > Show the model in the
-  footer), CPU, memory in use, network per second over physical adapters,
-  and the time. Sampled every two seconds only while it shows.
+- **Footer**: the bar along each window's bottom: the running version, a
+  new version (click to install), the LLM model (LLM integration > Show
+  the model in the footer), CPU, memory in use, network per second over
+  physical adapters, and the time. Sampled every two seconds only while it
+  shows.
 - **Accent color**: the focused pane's outline, the shell menu's keys, git
   branches and drop targets, picked from 57 swatches out of the
   Catppuccin, Nord, Dracula, Gruvbox, Solarized, Tokyo Night and Rose Pine

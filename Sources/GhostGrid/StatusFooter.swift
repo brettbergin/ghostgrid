@@ -4,17 +4,25 @@ import GhostGridCore
 import Sparkle
 import SwiftUI
 
-/// The footer along the bottom of each window: a new version when there is
-/// one, the model the LLM integration uses (optional), then CPU, memory,
-/// network and the time. Settings > Footer turns it off.
+/// The footer along the bottom of each window: the running version, a new
+/// version when there is one, the model the LLM integration uses
+/// (optional), then CPU, memory, network and the time. Settings > Footer
+/// turns it off.
 struct StatusFooterView: View {
     @ObservedObject private var status = FooterStatus.shared
     @ObservedObject private var settings = GhostGridSettings.shared
 
     static let height: CGFloat = 22
 
+    /// The running version, from Info.plist (nil in a bare `swift run`).
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+
     var body: some View {
         HStack(spacing: 14) {
+            if let version = Self.version {
+                Text("v\(version)")
+                    .help("ghostgrid \(version)")
+            }
             if let version = status.update {
                 Button {
                     NSApp.sendAction(#selector(AppDelegate.checkForUpdates(_:)), to: nil, from: nil)
