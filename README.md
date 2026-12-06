@@ -214,7 +214,9 @@ feature that asks the model, and each feature has its own toggle under it:
   means and, when a command would fix a problem it shows, that command.
 - **Copy and Run.** A suggested command has **Copy** and **Run** buttons
   to its right: Copy puts it on the clipboard, and Run types it into the
-  pane and runs it, as Return does.
+  pane and runs it, as Return does. From the keyboard: Cmd+Shift+E
+  (Ctrl+Shift+E on Windows) focuses the panel, then Return runs the
+  command and Cmd+C (Ctrl+C) copies it.
 
 What is sent, and where:
 

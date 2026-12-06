@@ -60,6 +60,7 @@ export class PaneView {
   private searchBar: HTMLDivElement | null = null;
   private explainEl: HTMLDivElement | null = null;
   private explainFix: string | null = null;
+  private copyExplainFix: (() => void) | null = null;
 
   term: Terminal | null = null;
   private fit: FitAddon | null = null;
@@ -549,18 +550,22 @@ export class PaneView {
     const run = h("button", { class: "panel-button explain-run", text: "Run", title: "Run the command in this pane (Return)" });
     const fixRow = h("div", { class: "explain-fix-row" }, fix, copy, run);
     fixRow.style.display = "none";
-    copy.addEventListener("click", (e) => {
-      e.stopPropagation();
+    const copyFix = () => {
       if (!this.explainFix) return;
       void api.clipboardWrite(this.explainFix);
       copy.textContent = "Copied";
       setTimeout(() => (copy.textContent = "Copy"), 1200);
+    };
+    this.copyExplainFix = copyFix;
+    copy.addEventListener("click", (e) => {
+      e.stopPropagation();
+      copyFix();
     });
     run.addEventListener("click", (e) => {
       e.stopPropagation();
       this.runExplainFix();
     });
-    const hint = h("div", { class: "explain-hint", text: "Ctrl+Shift+E, then Return runs the fix. Escape dismisses." });
+    const hint = h("div", { class: "explain-hint", text: "Ctrl+Shift+E, then Return runs the fix, Ctrl+C copies it. Escape dismisses." });
     const panel = h(
       "div",
       { class: title === "Why it failed" ? "explain" : "explain selection", tabindex: -1 },
@@ -576,6 +581,9 @@ export class PaneView {
       e.stopPropagation();
       if (e.key === "Enter" && this.explainFix) {
         this.runExplainFix();
+      } else if (e.ctrlKey && !e.altKey && e.code === "KeyC") {
+        // Ctrl+C (and Ctrl+Shift+C, the app's Copy) copies the fix.
+        copyFix();
       } else if (e.key === "Escape") {
         this.dismissExplain();
       } else if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) {
@@ -631,6 +639,11 @@ export class PaneView {
   // ---- commands from the window -----------------------------------------------
 
   copySelection(): boolean {
+    // Ctrl+Shift+C while the explain panel is focused: its suggested fix.
+    if (this.explainEl?.contains(document.activeElement) && this.explainFix) {
+      this.copyExplainFix?.();
+      return true;
+    }
     if (!this.term?.hasSelection()) return false;
     void api.clipboardWrite(this.term.getSelection());
     return true;
