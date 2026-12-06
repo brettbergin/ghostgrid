@@ -215,9 +215,9 @@ enum SystemSampler {
         guard result == KERN_SUCCESS else { return nil }
         var pageSize: vm_size_t = 0
         guard host_page_size(host, &pageSize) == KERN_SUCCESS else { return nil }
-        let internal = UInt64(stats.internal_page_count)
+        let anonymous = UInt64(stats.internal_page_count)
         let purgeable = UInt64(stats.purgeable_count)
-        let app = internal > purgeable ? internal - purgeable : 0
+        let app = anonymous > purgeable ? anonymous - purgeable : 0
         let pages = app + UInt64(stats.wire_count) + UInt64(stats.compressor_page_count)
         return pages * UInt64(pageSize)
     }

@@ -1,6 +1,7 @@
 import AppKit
 import GhostGridCore
 import GhosttyTerminal
+import SwiftUI
 
 /// Gives the app's menu shortcuts priority over the terminal, which would
 /// otherwise take Cmd+T, Cmd+W and friends as Ghostty keybindings.
