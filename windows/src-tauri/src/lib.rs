@@ -8,6 +8,7 @@ mod helper;
 mod panes;
 mod paths;
 mod platform;
+mod stats;
 mod store;
 mod updates;
 
@@ -56,6 +57,10 @@ pub struct App {
     store: &'static Store,
     panes: Arc<PaneManager>,
     explainer: explain::Explainer,
+    /// The footer's CPU, memory and network samples.
+    sampler: stats::Sampler,
+    /// The newer version the last update check found (the footer shows it).
+    available_update: Mutex<Option<String>>,
     config: Mutex<TerminalConfig>,
     quitting: AtomicBool,
     next_window: AtomicU64,
@@ -589,6 +594,28 @@ async fn check_update(handle: AppHandle) -> Result<Option<updates::UpdateInfo>, 
     updates::check(&handle).await
 }
 
+/// The footer, every two seconds while it shows: CPU, memory, network and
+/// a newer version, if the update check found one.
+#[tauri::command]
+fn footer_status(state: State) -> stats::FooterStatus {
+    let update = state.available_update.lock().unwrap().clone();
+    state.sampler.sample(update)
+}
+
+/// The footer's model, once a minute: the one Settings names, else the one
+/// the server has loaded. None while LLM integration or its footer toggle
+/// is off; an error when no model is loaded or the server is not there.
+#[tauri::command]
+async fn footer_model(handle: AppHandle) -> Result<Option<String>, String> {
+    let settings = handle.state::<App>().store.settings();
+    if !settings.llm_enabled || !settings.footer_shows_model {
+        return Ok(None);
+    }
+    tauri::async_runtime::spawn_blocking(move || explain::pick_model(&settings.model_endpoint, &settings.model_name).map(Some))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn install_update(handle: AppHandle) -> Result<(), String> {
     // The helper (and so every shell) keeps running through the update;
@@ -625,6 +652,8 @@ pub fn run() {
             store,
             panes,
             explainer: explain::Explainer::default(),
+            sampler: stats::Sampler::default(),
+            available_update: Mutex::new(None),
             config: Mutex::new(loaded),
             quitting: AtomicBool::new(false),
             next_window: AtomicU64::new(1),
@@ -668,6 +697,8 @@ pub fn run() {
             debug_log,
             check_update,
             install_update,
+            footer_status,
+            footer_model,
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {

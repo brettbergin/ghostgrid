@@ -70,6 +70,10 @@ export interface Settings {
   explainFailures: boolean;
   /** With llmEnabled: right-click > Explain This on selected text. */
   explainSelection: boolean;
+  /** With llmEnabled: the footer names the model it asks. */
+  footerShowsModel: boolean;
+  /** The footer: a new version, CPU, memory, network and the time. */
+  showFooter: boolean;
   attentionGrid: boolean;
   modelEndpoint: string;
   modelName: string;
@@ -217,7 +221,20 @@ export const api = {
   installGg: () => invoke<string>("install_gg"),
   checkUpdate: () => invoke<{ version: string; notes: string | null } | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
+  footerStatus: () => invoke<FooterStatus>("footer_status"),
+  footerModel: () => invoke<string | null>("footer_model"),
 };
+
+/** The footer's numbers (null until there are two samples to compare). */
+export interface FooterStatus {
+  cpu: number | null;
+  memoryUsed: number | null;
+  memoryTotal: number | null;
+  netReceived: number | null;
+  netSent: number | null;
+  /** A newer ghostgrid the update check found. */
+  update: string | null;
+}
 
 /** Events for this window: those sent to it, and those sent to every window
  * (a global listener would also hear what is meant for other windows). */

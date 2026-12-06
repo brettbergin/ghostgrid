@@ -20,9 +20,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// In-app updates from the latest release's appcast (Info.plist:
     /// SUFeedURL, SUPublicEDKey): a check a day, and ghostgrid > Check for
     /// Updates. Shells survive the relaunch (ghostgrid-sessiond keeps them).
-    private let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    /// Started at launch (applicationDidFinishLaunching).
+    private lazy var updater = SPUStandardUpdaterController(
+        startingUpdater: true, updaterDelegate: updateWatcher, userDriverDelegate: nil,
+    )
+    /// Tells the footer what the appcast has (Sparkle holds its delegate weakly).
+    private let updateWatcher = UpdateWatcher()
 
     func applicationDidFinishLaunching(_: Notification) {
+        _ = updater
         NSApp.mainMenu = MainMenu.build()
         GhosttyOptions.shared.update(from: baseConfig)
         launched = true
@@ -38,6 +44,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             for folder in folders { current?.addPane(directory: folder) }
         }
         NSApp.activate()
+        probeForUpdates()
+    }
+
+    /// The footer's "new version" note: a quiet look at the appcast (no
+    /// window, nothing installed) shortly after launch and every six hours,
+    /// unless automatic update checks are off. Sparkle's own daily check
+    /// still offers the update as before.
+    private func probeForUpdates() {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            while !Task.isCancelled {
+                guard let self else { return }
+                let sparkle = updater.updater
+                if sparkle.automaticallyChecksForUpdates, sparkle.canCheckForUpdates {
+                    sparkle.checkForUpdateInformation()
+                }
+                try? await Task.sleep(for: .seconds(6 * 3600))
+            }
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool {

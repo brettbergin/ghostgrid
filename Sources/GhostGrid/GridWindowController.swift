@@ -50,6 +50,10 @@ final class GridWindowController: NSWindowController, NSWindowDelegate {
     private(set) var tabs = TabStrip<WindowTab>([])
     private let gridArea = NSView()
     private let tabBar = TabBarView()
+    /// Updates, the model, CPU, memory, network and the time (Settings > Footer).
+    private let footer = NSHostingView(rootView: StatusFooterView())
+    private var footerHeight: NSLayoutConstraint!
+    private var footerShowing = false
     private var gridTop: NSLayoutConstraint!
     private var barHeight: NSLayoutConstraint?
     private var barLeading: NSLayoutConstraint?
@@ -94,13 +98,22 @@ final class GridWindowController: NSWindowController, NSWindowDelegate {
 
         gridArea.translatesAutoresizingMaskIntoConstraints = false
         tabBar.translatesAutoresizingMaskIntoConstraints = false
+        footer.translatesAutoresizingMaskIntoConstraints = false
+        // Sized by footerHeight alone (0 while hidden).
+        footer.sizingOptions = []
         glass.addSubview(gridArea)
+        glass.addSubview(footer)
         gridTop = gridArea.topAnchor.constraint(equalTo: glass.safeAreaLayoutGuide.topAnchor)
+        footerHeight = footer.heightAnchor.constraint(equalToConstant: 0)
         NSLayoutConstraint.activate([
             gridTop,
             gridArea.leadingAnchor.constraint(equalTo: glass.leadingAnchor),
             gridArea.trailingAnchor.constraint(equalTo: glass.trailingAnchor),
-            gridArea.bottomAnchor.constraint(equalTo: glass.bottomAnchor),
+            gridArea.bottomAnchor.constraint(equalTo: footer.topAnchor),
+            footer.leadingAnchor.constraint(equalTo: glass.leadingAnchor),
+            footer.trailingAnchor.constraint(equalTo: glass.trailingAnchor),
+            footer.bottomAnchor.constraint(equalTo: glass.bottomAnchor),
+            footerHeight,
         ])
 
         super.init(window: window)
@@ -108,6 +121,24 @@ final class GridWindowController: NSWindowController, NSWindowDelegate {
         window.center()
         wireTabBar()
         updateChrome()
+        updateFooter()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(settingsChanged), name: GhostGridSettings.didChange, object: nil,
+        )
+    }
+
+    @objc private func settingsChanged() { updateFooter() }
+
+    /// Shows or hides the footer as Settings > Footer says (always hidden
+    /// once the window is closing), and tells FooterStatus, which samples
+    /// only while some footer shows.
+    private func updateFooter(closing: Bool = false) {
+        let show = GhostGridSettings.shared.showFooter && !closing
+        guard show != footerShowing else { return }
+        footerShowing = show
+        footer.isHidden = !show
+        footerHeight.constant = show ? StatusFooterView.height : 0
+        FooterStatus.shared.footer(showing: show)
     }
 
     @available(*, unavailable)
@@ -523,6 +554,8 @@ final class GridWindowController: NSWindowController, NSWindowDelegate {
     func windowDidExitFullScreen(_: Notification) { updateChrome() }
 
     func windowWillClose(_: Notification) {
+        updateFooter(closing: true)
+        NotificationCenter.default.removeObserver(self, name: GhostGridSettings.didChange, object: nil)
         onClose?(self)
     }
 }

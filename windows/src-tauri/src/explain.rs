@@ -30,7 +30,7 @@ fn agent(timeout: Option<Duration>) -> ureq::Agent {
 
 /// The model to ask: the one Settings names, else one the server already
 /// has loaded (LM Studio's own listing first, then the OpenAI one).
-fn pick_model(endpoint: &str, configured: &str) -> Result<String, String> {
+pub(crate) fn pick_model(endpoint: &str, configured: &str) -> Result<String, String> {
     if !configured.trim().is_empty() {
         return Ok(configured.trim().to_string());
     }
