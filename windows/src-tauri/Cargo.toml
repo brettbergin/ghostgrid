@@ -23,7 +23,11 @@ tokio.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-notification = "2"
-tauri-plugin-updater = "2"
+# Without the default `zip` feature: an update here is the signed NSIS installer itself
+# (build.ps1 publishes `*-setup.exe` and its `.sig`), never an archive, so the plugin's zip,
+# tar and gzip readers are not needed. Leaving them out also leaves out zip 4.x, which has
+# no fixed release (GHSA-m665-v7pm-7grj, GHSA-q7v9-x93c-xqv3) and is all the plugin accepts.
+tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
 url = "2"
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
 
