@@ -14,6 +14,32 @@ X11 and Wayland.
 
 ## Install
 
+### apt repository (Debian, Ubuntu, Mint, Pop!_OS)
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://brettbergin.github.io/ghostgrid/apt/ghostgrid.gpg | sudo tee /etc/apt/keyrings/ghostgrid.gpg >/dev/null
+curl -fsSL https://brettbergin.github.io/ghostgrid/apt/ghostgrid.sources | sudo tee /etc/apt/sources.list.d/ghostgrid.sources >/dev/null
+sudo apt update && sudo apt install ghostgrid
+```
+
+The repository is signed (the key above, also at
+[ghostgrid.asc](https://brettbergin.github.io/ghostgrid/apt/ghostgrid.asc)),
+serves amd64 and arm64, and keeps the last three versions
+(`sudo apt install ghostgrid=<version>` to go back). Each release reaches
+it about fifteen minutes after it is published, and `sudo apt upgrade` (or
+your desktop's software updater) installs it.
+
+A ghostgrid installed this way does not update itself: when the system's
+apt sources name the repository, the app leaves updates to apt, so the two
+never both replace the package. Settings > Updates says so. Remove the
+repository's sources file and the in-app updater takes over again.
+
+To remove the repository:
+`sudo rm /etc/apt/sources.list.d/ghostgrid.sources /etc/apt/keyrings/ghostgrid.gpg`.
+
+### Release packages
+
 From the [latest release](https://github.com/brettbergin/ghostgrid/releases/latest),
 pick one:
 
@@ -165,6 +191,20 @@ Actions:
    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if it has a password.
 2. Variable `GHOSTGRID_UPDATER_PUBKEY`: its public half, built into the app
    so it can check its own updates.
+3. Secret `APT_SIGNING_KEY`: the armored GPG private key that signs the
+   apt repository (and `APT_SIGNING_KEY_PASSPHRASE` if it has one). Make
+   one with `gpg --quick-gen-key "ghostgrid apt repository" ed25519 sign never`
+   and store `gpg --armor --export-secret-keys <fingerprint>`. Keep a copy
+   somewhere safe: a new key means every user re-downloads ghostgrid.gpg.
+4. Settings > Pages: deploy from the `gh-pages` branch, folder `/`
+   (once the first release has made the branch).
+
+After uploading, the workflow's apt job adds the new .deb packages to the
+repository on the `gh-pages` branch (`windows/scripts/apt-repo.sh`: pool,
+`Packages` per architecture, a `Release` file signed as `InRelease` and
+`Release.gpg`, the public key), keeping the last three versions. It only
+runs for the latest release, so building an older tag by hand never rolls
+the repository back.
 
 Without them the workflow stops with an error naming them. To add Linux
 packages to a release that already exists, run the workflow by hand

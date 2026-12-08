@@ -141,7 +141,7 @@ export class SettingsPanel {
       ),
       this.section(
         "Updates and command line",
-        this.data.updatesConfigured ? this.toggle("Check for updates once a day", "checkForUpdates") : h("div", { class: "setting setting-help", text: this.data.platform === "linux" ? "This ghostgrid was not installed from a release (AppImage, .deb or .rpm) with an update key, so it does not update itself." : "This build has no update key, so it does not update itself." }),
+        this.data.updatesConfigured ? this.toggle("Check for updates once a day", "checkForUpdates") : h("div", { class: "setting setting-help", text: this.data.updatesViaApt ? "This ghostgrid came from its apt repository, so updates arrive with your system updates (sudo apt update && sudo apt upgrade)." : this.data.platform === "linux" ? "This ghostgrid was not installed from a release (AppImage, .deb or .rpm) with an update key, so it does not update itself." : "This build has no update key, so it does not update itself." }),
         h("div", { class: "setting" }, h("span", { class: "setting-label", text: "gg command" }), this.ggButton()),
         h("div", { class: "setting setting-help", text: `ghostgrid ${this.data.version}` }),
       ),

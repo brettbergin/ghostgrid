@@ -12,7 +12,9 @@
 //! file itself, or the .deb / .rpm (installed through pkexec, which asks
 //! for the user's password). A build that is not one of those (cargo, a
 //! distribution's own package) never checks: it would not know what to
-//! replace.
+//! replace. Neither does a .deb installed from ghostgrid's apt repository:
+//! apt updates it with the rest of the system, and two updaters replacing
+//! the same package would fight.
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
@@ -34,7 +36,40 @@ pub struct UpdateInfo {
 }
 
 pub fn configured() -> bool {
-    PUBKEY.is_some_and(|k| !k.trim().is_empty()) && packaged()
+    PUBKEY.is_some_and(|k| !k.trim().is_empty()) && packaged() && !via_apt()
+}
+
+/// ghostgrid's apt repository, as its install instructions add it.
+#[cfg(not(windows))]
+const APT_REPO: &str = "brettbergin.github.io/ghostgrid/apt";
+
+/// Whether this is a .deb and the system has ghostgrid's apt repository in
+/// its sources, so apt (not the app) updates it.
+#[cfg(windows)]
+pub fn via_apt() -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub fn via_apt() -> bool {
+    matches!(tauri::utils::platform::bundle_type(), Some(tauri::utils::config::BundleType::Deb))
+        && apt_sources_name_repo(std::path::Path::new("/etc/apt"))
+}
+
+/// Whether sources.list or a file in sources.list.d under `etc_apt` names
+/// ghostgrid's apt repository on a line that is not commented out.
+#[cfg(not(windows))]
+fn apt_sources_name_repo(etc_apt: &std::path::Path) -> bool {
+    let mut files = vec![etc_apt.join("sources.list")];
+    if let Ok(dir) = std::fs::read_dir(etc_apt.join("sources.list.d")) {
+        files.extend(dir.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "list" || x == "sources")));
+    }
+    files.iter().filter_map(|f| std::fs::read_to_string(f).ok()).any(|text| {
+        text.lines().any(|line| {
+            let line = line.trim_start();
+            !line.starts_with('#') && line.contains(APT_REPO)
+        })
+    })
 }
 
 /// Whether this build came in a package the updater can replace (Linux:
@@ -65,7 +100,9 @@ async fn find(handle: &AppHandle) -> Result<Option<tauri_plugin_updater::Update>
 
 pub async fn check(handle: &AppHandle) -> Result<Option<UpdateInfo>, String> {
     if !configured() {
-        return Err(if PUBKEY.is_some_and(|k| !k.trim().is_empty()) {
+        return Err(if via_apt() {
+            "this ghostgrid came from its apt repository, so apt updates it (sudo apt update && sudo apt upgrade)".into()
+        } else if PUBKEY.is_some_and(|k| !k.trim().is_empty()) {
             "this ghostgrid was not installed from a release package (AppImage, .deb or .rpm), so it does not update itself".into()
         } else {
             "this build of ghostgrid has no update key, so it does not update itself".into()
@@ -113,4 +150,22 @@ pub fn schedule(handle: &AppHandle) {
             tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
         }
     });
+}
+
+#[cfg(all(test, not(windows)))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_apt_repo_in_sources() {
+        let dir = std::env::temp_dir().join(format!("gg-apt-{}", std::process::id()));
+        let d = dir.join("sources.list.d");
+        std::fs::create_dir_all(&d).unwrap();
+        assert!(!apt_sources_name_repo(&dir));
+        std::fs::write(d.join("ghostgrid.list"), "# deb [signed-by=/etc/apt/keyrings/ghostgrid.gpg] https://brettbergin.github.io/ghostgrid/apt stable main\n").unwrap();
+        assert!(!apt_sources_name_repo(&dir), "a commented-out line does not count");
+        std::fs::write(d.join("ghostgrid.sources"), "Types: deb\nURIs: https://brettbergin.github.io/ghostgrid/apt\nSuites: stable\nComponents: main\n").unwrap();
+        assert!(apt_sources_name_repo(&dir));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

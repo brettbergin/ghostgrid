@@ -152,8 +152,19 @@ Updates...** checks now, and `brew upgrade --cask ghostgrid` works too.
 
 ### Linux
 
-Every release has an AppImage, a .deb and an .rpm for x86_64 and aarch64
-on the [latest release](https://github.com/brettbergin/ghostgrid/releases/latest)
+On Debian, Ubuntu and their derivatives (amd64 and arm64), add ghostgrid's
+apt repository and install it; updates then arrive with your system updates
+(`sudo apt upgrade`):
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://brettbergin.github.io/ghostgrid/apt/ghostgrid.gpg | sudo tee /etc/apt/keyrings/ghostgrid.gpg >/dev/null
+curl -fsSL https://brettbergin.github.io/ghostgrid/apt/ghostgrid.sources | sudo tee /etc/apt/sources.list.d/ghostgrid.sources >/dev/null
+sudo apt update && sudo apt install ghostgrid
+```
+
+Every release also has an AppImage, a .deb and an .rpm for x86_64 and
+aarch64 on the [latest release](https://github.com/brettbergin/ghostgrid/releases/latest)
 page:
 
 ```bash
@@ -162,8 +173,9 @@ sudo dnf install ./ghostgrid-<version>-1.x86_64.rpm  # Fedora
 chmod +x ghostgrid_<version>_amd64.AppImage && ./ghostgrid_<version>_amd64.AppImage  # anywhere
 ```
 
-Each updates itself in place, as on macOS, and your shells keep running
-through the update. Turn on **Settings > Put gg on PATH** for `gg`. More in
+Each of those updates itself in place, as on macOS, and your shells keep
+running through the update. (Installed from the apt repository, ghostgrid
+leaves updates to apt.) Turn on **Settings > Put gg on PATH** for `gg`. More in
 [docs/linux.md](docs/linux.md).
 
 ### Windows

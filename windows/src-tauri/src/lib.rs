@@ -245,6 +245,8 @@ struct InitData {
     version: String,
     home: String,
     updates_configured: bool,
+    /// A .deb from ghostgrid's apt repository: apt updates it, not the app.
+    updates_via_apt: bool,
     /// For xterm.js's ConPTY handling (reflow differs by Windows build).
     os_build: u32,
     /// "windows" or "linux": labels, and whether xterm.js handles ConPTY.
@@ -305,6 +307,7 @@ fn window_init(window: WebviewWindow, state: State) -> InitData {
         version: env!("CARGO_PKG_VERSION").to_string(),
         home: paths::home().display().to_string(),
         updates_configured: updates::configured(),
+        updates_via_apt: updates::via_apt(),
         os_build: platform::os_build(),
         platform: PLATFORM,
         launcher_shells: launcher_shells(),

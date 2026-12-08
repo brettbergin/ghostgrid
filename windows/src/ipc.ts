@@ -135,6 +135,8 @@ export interface InitData {
   version: string;
   home: string;
   updatesConfigured: boolean;
+  /** A .deb from ghostgrid's apt repository: apt updates it, not the app. */
+  updatesViaApt: boolean;
   /** GHOSTGRID_DEBUG was set: log relayouts to logs\ui.log. */
   debug: boolean;
   osBuild: number;
