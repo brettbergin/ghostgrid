@@ -65,7 +65,9 @@ switch ($Task) {
         if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "set TAURI_SIGNING_PRIVATE_KEY (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD) first" }
         if (-not $env:GHOSTGRID_UPDATER_PUBKEY) { throw "set GHOSTGRID_UPDATER_PUBKEY to the public key, so the build can check its own updates" }
         $version = Get-Version
-        $overrides = @{ bundle = @{ createUpdaterArtifacts = $true } }
+        # The bundler signs update artifacts only with the public key under
+        # plugins > updater; the app takes the same key at compile time.
+        $overrides = @{ bundle = @{ createUpdaterArtifacts = $true }; plugins = @{ updater = @{ pubkey = $env:GHOSTGRID_UPDATER_PUBKEY.Trim() } } }
         if ($env:GHOSTGRID_SIGN_THUMBPRINT) {
             # Authenticode signing with a certificate from the user's store.
             $overrides.bundle.windows = @{ certificateThumbprint = $env:GHOSTGRID_SIGN_THUMBPRINT; digestAlgorithm = "sha256"; timestampUrl = "http://timestamp.digicert.com" }

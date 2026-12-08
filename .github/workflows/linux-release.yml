@@ -88,7 +88,12 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           GHOSTGRID_UPDATER_PUBKEY: ${{ vars.GHOSTGRID_UPDATER_PUBKEY }}
-        run: npx tauri build
+        # The bundler signs update artifacts only with the public key under
+        # plugins > updater. Written here, not by a script, because the
+        # checkout is the release tag, which may predate any such script.
+        run: |
+          node -e 'process.stdout.write(JSON.stringify({bundle:{createUpdaterArtifacts:true},plugins:{updater:{pubkey:process.env.GHOSTGRID_UPDATER_PUBKEY.trim()}}}))' > "$RUNNER_TEMP/updater.json"
+          npx tauri build --config "$RUNNER_TEMP/updater.json"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: linux-${{ matrix.arch }}

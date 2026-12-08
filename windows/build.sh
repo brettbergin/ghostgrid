@@ -78,7 +78,7 @@ DESKTOP
         [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ] || { echo "set TAURI_SIGNING_PRIVATE_KEY (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD) first" >&2; exit 1; }
         [ -n "${GHOSTGRID_UPDATER_PUBKEY:-}" ] || { echo "set GHOSTGRID_UPDATER_PUBKEY to the public key, so the build can check its own updates" >&2; exit 1; }
         deps
-        step "tauri build (release)" npx tauri build
+        step "tauri build (release)" npx tauri build --config "$(node scripts/updater-config.mjs)"
         v=$(version)
         rm -rf build/release && mkdir -p build/release
         for f in target/release/bundle/appimage/*"$v"*.AppImage target/release/bundle/deb/*"$v"*.deb target/release/bundle/rpm/*"$v"*.rpm; do
