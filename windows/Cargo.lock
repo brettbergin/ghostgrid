@@ -1375,7 +1375,7 @@ dependencies = [
 
 [[package]]
 name = "ghostgrid"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "arboard",
  "ghostgrid-core",
@@ -1398,7 +1398,7 @@ dependencies = [
 
 [[package]]
 name = "ghostgrid-core"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "serde",
  "serde_json",
@@ -1406,7 +1406,7 @@ dependencies = [
 
 [[package]]
 name = "ghostgrid-sessiond"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "ghostgrid-core",
  "libc",
