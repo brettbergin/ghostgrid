@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>ghostgrid apt repository</title></head>
+<body style="font-family: system-ui, sans-serif; max-width: 46rem; margin: 3rem auto; padding: 0 1rem">
+<h1>ghostgrid apt repository</h1>
+<p>For Debian, Ubuntu and their derivatives (amd64 and arm64):</p>
+<pre>sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://brettbergin.github.io/ghostgrid/apt/ghostgrid.gpg | sudo tee /etc/apt/keyrings/ghostgrid.gpg >/dev/null
+curl -fsSL https://brettbergin.github.io/ghostgrid/apt/ghostgrid.sources | sudo tee /etc/apt/sources.list.d/ghostgrid.sources >/dev/null
+sudo apt update && sudo apt install ghostgrid</pre>
+<p>Updates then arrive with <code>sudo apt upgrade</code>. More at
+<a href="https://github.com/brettbergin/ghostgrid">github.com/brettbergin/ghostgrid</a>.</p>
+</body></html>

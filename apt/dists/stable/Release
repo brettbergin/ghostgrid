@@ -1,0 +1,36 @@
+Origin: ghostgrid
+Label: ghostgrid
+Suite: stable
+Codename: stable
+Date: Tue, 08 Dec 2026 05:02:26 UTC
+Architectures: amd64 arm64
+Components: main
+Description: ghostgrid, a terminal multiplexer app (https://github.com/brettbergin/ghostgrid)
+MD5Sum:
+ a632b29d75c75c8e86a5942e4dbf8f4f              546 main/binary-amd64/Packages
+ 3f9cf2e2da685583e49962ea3bb54991              387 main/binary-amd64/Packages.gz
+ 525e8864b3a326a95f35a9f7291dce58               87 main/binary-amd64/Release
+ 64062e5fd73667e46565bf30a65cc111              546 main/binary-arm64/Packages
+ 19555408753e870474dc0f12c585ecd8              390 main/binary-arm64/Packages.gz
+ c5aef422145f5e9e8b9fc209932e37d8               87 main/binary-arm64/Release
+SHA1:
+ b044f7fd2442089f832dcc6f5512ec3581e014f3              546 main/binary-amd64/Packages
+ c37fad25bde9474c7dfecb3c963f5243094dfdaa              387 main/binary-amd64/Packages.gz
+ ce1228874fa9756bde8e02b6074502b89a4136de               87 main/binary-amd64/Release
+ 3b03eb79b793f6949cf868825f41e9e5f6b0247a              546 main/binary-arm64/Packages
+ d535ac1d48fb78d99c5745feaaf6a0ab10d8b875              390 main/binary-arm64/Packages.gz
+ 623819cd7cb831ae69dbe12bd0e77d13954cff8c               87 main/binary-arm64/Release
+SHA256:
+ c5eaa666cac16f33b10fe0376402ff9798c766b09eb12530b7cd0a0ba742873e              546 main/binary-amd64/Packages
+ 4b8ac859d2fbb437cf84a73563d4ce852a49ee67d456f313f84df3e964985811              387 main/binary-amd64/Packages.gz
+ ec5fd3cbd28812d87459f777450d8befbdaf55600284850851d2c7c6536f05cb               87 main/binary-amd64/Release
+ 378e3ec932b664b829225ef072e24ed916dfd76788394f0c7e03fb2c53214aa0              546 main/binary-arm64/Packages
+ 0414510aff3d437372afb0a689e2354991d0990bf71b89670fe7f1c730b004c4              390 main/binary-arm64/Packages.gz
+ b2fe426c7f40bac0db66cd3a6d77ec88c1bceb4e2cb0948f69986e75f6b586c7               87 main/binary-arm64/Release
+SHA512:
+ 91946df29e1253787cefbf19f529e5481dd7c3da64aef59471b05ed8646ccc4fccddf53c25777471a4e76a96c603bba2643bdedb87195f37b59593a0ebc93cfa              546 main/binary-amd64/Packages
+ 53f3599332dce10049b5ddfffc763fa58bbf2cae0321c21bb1d790baf1c6bc04fbae7748e9e541a632df5d12722cda75e006132983c5cbe9bfac26ebc183607f              387 main/binary-amd64/Packages.gz
+ 3b1233f2e515b1019b7fa590909bebd3450ea75f389e4d29a0550aa696e7a572caff40e150ef7f59f927d01c63016ff941dde9e0998727e783ea6d312e2fb0de               87 main/binary-amd64/Release
+ 4dbe2c2d44463abfd55a66dfdec6d17c7619be223f78a56f2216334abeb29101c4f4e82d4ac2f3ab8b28d353ff14b333e8ce59c3c9a6085242b8be0a7cad7296              546 main/binary-arm64/Packages
+ 44de96d1d668a6c9eca1e8896b961b673888217c41716ffcd06cc2758fd29b1a8c2da058925bb43432a582a215c5df063a3267e74ab04e81c18828210f76752f              390 main/binary-arm64/Packages.gz
+ 3a13926360d603d3ac5819b5c732a9820f505e32aaf835701ff76d4c39d97a598f57aa2e929d4e0390d4be11ef5e4c592202e4d721aeafd2eab70f0ecbb1b519               87 main/binary-arm64/Release

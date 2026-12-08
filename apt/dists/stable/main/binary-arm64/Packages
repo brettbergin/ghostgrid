@@ -1,0 +1,16 @@
+Package: ghostgrid
+Version: 0.3.11
+Architecture: arm64
+Maintainer: Brett Bergin
+Installed-Size: 7152
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0, xdg-utils, libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/g/ghostgrid/ghostgrid_0.3.11_arm64.deb
+Size: 3729522
+MD5sum: 8cb6f5b8b3bd1208972e738865ff4f39
+SHA1: 187ec00e905e00948b124eadfb3abf43c89fc220
+SHA256: 3e1cd7409c89082e8657e4c548348b8b1797f10fcd24c04129b9b63544affbfa
+Section: utils
+Priority: optional
+Description: A terminal where each tab is an animated, auto-balanced grid of panes
+ (none)
+
