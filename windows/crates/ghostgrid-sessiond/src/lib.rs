@@ -2,14 +2,47 @@
 //! lives in ghostgrid-core): where the helper listens, who may connect, and
 //! a client for one pane's connection.
 //!
-//! The helper listens on a named pipe whose name carries the protocol
-//! version, the user's SID and the logon session, so an update never talks
-//! to an older helper with a different protocol, and two users (or two
-//! logons) never share one. The pipe's DACL admits only the user and
-//! SYSTEM; remote clients are refused.
+//! On Windows the helper listens on a named pipe whose name carries the
+//! protocol version, the user's SID and the logon session, so an update
+//! never talks to an older helper with a different protocol, and two users
+//! (or two logons) never share one. The pipe's DACL admits only the user
+//! and SYSTEM; remote clients are refused.
+//!
+//! On Linux it listens on a Unix socket in the user's runtime folder, also
+//! named by protocol version, that only the user can reach (see [`unix`]).
 
 #[cfg(windows)]
 pub mod pipe;
+#[cfg(unix)]
+pub mod unix;
+
+/// Where the helper listens and how a pane connects, the same calls on
+/// every platform.
+pub mod endpoint {
+    use std::io;
+    use std::time::Duration;
+
+    #[cfg(windows)]
+    pub type Stream = tokio::net::windows::named_pipe::NamedPipeClient;
+    #[cfg(unix)]
+    pub type Stream = tokio::net::UnixStream;
+
+    /// This user's helper address: a pipe name on Windows, a socket path
+    /// on Linux.
+    pub fn default_name() -> io::Result<String> {
+        #[cfg(windows)]
+        return crate::pipe::pipe_name();
+        #[cfg(unix)]
+        return crate::unix::socket_path();
+    }
+
+    pub async fn connect(name: &str, timeout: Duration) -> io::Result<Stream> {
+        #[cfg(windows)]
+        return crate::pipe::connect(name, timeout).await;
+        #[cfg(unix)]
+        return crate::unix::connect(name, timeout).await;
+    }
+}
 
 /// Frames from a byte stream, as messages.
 pub use ghostgrid_core::protocol::{FrameDecoder, SessionMessage, PROTOCOL_VERSION};

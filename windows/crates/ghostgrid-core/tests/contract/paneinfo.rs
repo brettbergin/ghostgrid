@@ -34,6 +34,8 @@ impl Fs {
     }
 }
 
+// Windows paths, joined by std::path as Windows joins them.
+#[cfg(windows)]
 #[test]
 fn reads_the_branch_from_the_nearest_repository() {
     let fs = Fs::new(
@@ -47,6 +49,8 @@ fn reads_the_branch_from_the_nearest_repository() {
     assert_eq!(fs.branch("C:\\"), None);
 }
 
+// Windows paths, joined by std::path as Windows joins them.
+#[cfg(windows)]
 #[test]
 fn follows_worktree_git_files() {
     let fs = Fs::new(
@@ -62,6 +66,8 @@ fn follows_worktree_git_files() {
     assert_eq!(fs.branch("C:\\wt").as_deref(), Some("brettbergin/feat"));
 }
 
+// Windows paths, joined by std::path as Windows joins them.
+#[cfg(windows)]
 #[test]
 fn relative_gitdir_resolves_against_the_repo() {
     let fs = Fs::new(
@@ -181,4 +187,22 @@ fn labels_and_failure() {
     }
     .failed());
     assert!(!PaneActivity::Bell.failed());
+}
+
+#[cfg(unix)]
+#[test]
+fn reads_the_branch_on_linux() {
+    let fs = Fs::new(
+        &["/home/me/r/.git", "/home/me/main/.git/worktrees/feat"],
+        &[
+            ("/home/me/r/.git/HEAD", "ref: refs/heads/main\n"),
+            ("/home/me/wt/.git", "gitdir: /home/me/main/.git/worktrees/feat\n"),
+            ("/home/me/main/.git/worktrees/feat/HEAD", "ref: refs/heads/brettbergin/feat\n"),
+        ],
+    );
+    assert_eq!(fs.branch("/home/me/r").as_deref(), Some("main"));
+    assert_eq!(fs.branch("/home/me/r/src/deep").as_deref(), Some("main"));
+    assert_eq!(fs.branch("/home/me/wt").as_deref(), Some("brettbergin/feat"));
+    assert_eq!(fs.branch("/home/me"), None);
+    assert_eq!(fs.branch("/"), None);
 }

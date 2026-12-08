@@ -136,18 +136,29 @@ mod system {
 #[cfg(not(windows))]
 mod system {
     use std::collections::HashMap;
+    use std::path::Path;
 
-    use ghostgrid_core::stats::{CpuTimes, NetCounters};
+    use ghostgrid_core::stats::{self, CpuTimes, NetCounters};
 
     pub fn cpu_times() -> Option<CpuTimes> {
-        None
+        CpuTimes::from_proc_stat(&std::fs::read_to_string("/proc/stat").ok()?)
     }
 
     pub fn memory() -> Option<(u64, u64)> {
-        None
+        stats::memory_from_meminfo(&std::fs::read_to_string("/proc/meminfo").ok()?)
     }
 
+    /// Bytes in and out of each physical interface that is up. Virtual
+    /// ones (loopback, bridges, VPN tunnels, container veths) have no
+    /// `device` in sysfs and repeat traffic a physical one already carries,
+    /// so they are left out, as on Windows.
     pub fn network() -> Option<HashMap<u64, NetCounters>> {
-        None
+        let text = std::fs::read_to_string("/proc/net/dev").ok()?;
+        let physical_and_up = |name: &str| {
+            let base = Path::new("/sys/class/net").join(name);
+            base.join("device").exists()
+                && std::fs::read_to_string(base.join("operstate")).map(|s| s.trim() != "down").unwrap_or(true)
+        };
+        Some(stats::network_from_proc_net_dev(&text, &physical_and_up))
     }
 }

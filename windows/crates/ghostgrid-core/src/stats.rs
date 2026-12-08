@@ -1,10 +1,12 @@
 //! The footer's system stats (CPU, memory, network): the arithmetic on two
-//! samples of the system's counters. The sampling itself (GetSystemTimes,
-//! GlobalMemoryStatusEx, GetIfTable2) lives in the app.
+//! samples of the system's counters, and reading Linux's `/proc` files.
+//! The sampling itself (GetSystemTimes, GlobalMemoryStatusEx, GetIfTable2
+//! on Windows; reading the files on Linux) lives in the app.
 
 use std::collections::HashMap;
 
-/// CPU time since boot, in 100 ns units, summed over every core.
+/// CPU time since boot, summed over every core (100 ns units on Windows,
+/// clock ticks on Linux: only the ratio between samples matters).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CpuTimes {
     pub busy: u64,
@@ -17,6 +19,54 @@ impl CpuTimes {
         let total = kernel + user;
         CpuTimes { busy: total.saturating_sub(idle), total }
     }
+
+    /// From the first (`cpu `, all cores) line of `/proc/stat`: user nice
+    /// system idle iowait irq softirq steal (guest time is already in
+    /// user). Idle and iowait are idle.
+    pub fn from_proc_stat(text: &str) -> Option<CpuTimes> {
+        let line = text.lines().find(|l| l.starts_with("cpu "))?;
+        let fields: Vec<u64> = line.split_whitespace().skip(1).take(8).map(|f| f.parse().ok()).collect::<Option<_>>()?;
+        if fields.len() < 4 {
+            return None;
+        }
+        let total: u64 = fields.iter().sum();
+        let idle = fields[3] + fields.get(4).copied().unwrap_or(0);
+        Some(CpuTimes { busy: total.saturating_sub(idle), total })
+    }
+}
+
+/// Used (total less available) and total memory in bytes, from
+/// `/proc/meminfo` (whose values are in KiB).
+pub fn memory_from_meminfo(text: &str) -> Option<(u64, u64)> {
+    let value = |key: &str| -> Option<u64> {
+        let line = text.lines().find(|l| l.starts_with(key) && l[key.len()..].starts_with(':'))?;
+        line[key.len() + 1..].split_whitespace().next()?.parse::<u64>().ok().map(|kib| kib * 1024)
+    };
+    let total = value("MemTotal")?;
+    let available = value("MemAvailable").or_else(|| Some(value("MemFree")? + value("Buffers").unwrap_or(0) + value("Cached").unwrap_or(0)))?;
+    Some((total.saturating_sub(available), total))
+}
+
+/// Bytes in and out per interface from `/proc/net/dev`, keeping those
+/// `counts` accepts (by name), keyed by a hash of the name.
+pub fn network_from_proc_net_dev(text: &str, counts: &dyn Fn(&str) -> bool) -> HashMap<u64, NetCounters> {
+    use std::hash::{Hash, Hasher};
+    let mut counters = HashMap::new();
+    for line in text.lines().skip(2) {
+        let Some((name, rest)) = line.split_once(':') else { continue };
+        let name = name.trim();
+        if !counts(name) {
+            continue;
+        }
+        let fields: Vec<u64> = rest.split_whitespace().filter_map(|f| f.parse().ok()).collect();
+        if fields.len() < 9 {
+            continue;
+        }
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        name.hash(&mut hasher);
+        counters.insert(hasher.finish(), NetCounters { received: fields[0], sent: fields[8] });
+    }
+    counters
 }
 
 /// The share of CPU time spent busy between two samples, 0-100; None when
@@ -58,6 +108,37 @@ pub fn network_rate(old: &HashMap<u64, NetCounters>, new: &HashMap<u64, NetCount
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_linux_cpu_times() {
+        let text = "cpu  100 5 50 800 20 3 2 0 0 0\ncpu0 50 2 25 400 10 1 1 0 0 0\nintr 1\n";
+        let times = CpuTimes::from_proc_stat(text).unwrap();
+        assert_eq!(times.total, 980);
+        assert_eq!(times.busy, 160);
+        assert_eq!(CpuTimes::from_proc_stat("intr 1"), None);
+    }
+
+    #[test]
+    fn reads_linux_memory() {
+        let text = "MemTotal:       16000 kB\nMemFree:  1000 kB\nMemAvailable:   6000 kB\nBuffers: 1 kB\n";
+        assert_eq!(memory_from_meminfo(text), Some((10_000 * 1024, 16_000 * 1024)));
+        let old_kernel = "MemTotal: 100 kB\nMemFree: 10 kB\nBuffers: 5 kB\nCached: 25 kB\n";
+        assert_eq!(memory_from_meminfo(old_kernel), Some((60 * 1024, 100 * 1024)));
+        assert_eq!(memory_from_meminfo("nothing"), None);
+    }
+
+    #[test]
+    fn reads_linux_network_counters() {
+        let text = "Inter-|   Receive                                                |  Transmit\n \
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed\n\
+    lo: 9000 10 0 0 0 0 0 0 9000 10 0 0 0 0 0 0\n\
+  eth0: 1234 10 0 0 0 0 0 0 5678 10 0 0 0 0 0 0\n\
+docker0: 1 1 0 0 0 0 0 0 1 1 0 0 0 0 0 0\n";
+        let counters = network_from_proc_net_dev(text, &|name| name == "eth0");
+        assert_eq!(counters.len(), 1);
+        let only = counters.values().next().unwrap();
+        assert_eq!(*only, NetCounters { received: 1234, sent: 5678 });
+    }
 
     #[test]
     fn cpu_is_the_busy_share_between_samples() {

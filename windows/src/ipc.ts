@@ -138,7 +138,13 @@ export interface InitData {
   /** GHOSTGRID_DEBUG was set: log relayouts to logs\ui.log. */
   debug: boolean;
   osBuild: number;
+  /** The OS ghostgrid runs on: labels, and xterm.js's ConPTY handling. */
+  platform: Platform;
+  /** Shells after which the app launcher menu is offered. */
+  launcherShells: string[];
 }
+
+export type Platform = "windows" | "linux";
 
 export interface PaneOpened {
   sessionId: string;

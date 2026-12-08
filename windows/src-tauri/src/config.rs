@@ -1,4 +1,4 @@
-//! The user's Ghostty config, as ghostgrid on Windows reads it: found where
+//! The user's Ghostty config, as ghostgrid on Windows and Linux reads it: found where
 //! Ghostty looks for it, flattened (includes inlined), and turned into what
 //! xterm.js needs. Everything about how terminals look stays in that file.
 
@@ -26,11 +26,22 @@ fn theme_dirs(config_path: &Path) -> Vec<PathBuf> {
     if let Some(parent) = config_path.parent() {
         dirs.push(parent.join("themes"));
     }
-    // Bundled with ghostgrid (resources\themes next to the exe).
+    // An installed Ghostty's themes (Linux): every theme it knows.
+    #[cfg(not(windows))]
+    {
+        let data_dirs = std::env::var("XDG_DATA_DIRS").ok().filter(|d| !d.is_empty()).unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+        for dir in data_dirs.split(':').filter(|d| d.starts_with('/')) {
+            dirs.push(Path::new(dir).join("ghostty").join("themes"));
+        }
+    }
+    // Bundled with ghostgrid (resources\themes next to the exe on
+    // Windows; /usr/lib/ghostgrid/themes beside /usr/bin on Linux, also
+    // inside an AppImage).
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             dirs.push(dir.join("themes"));
             dirs.push(dir.join("resources").join("themes"));
+            dirs.push(dir.join("..").join("lib").join("ghostgrid").join("themes"));
         }
     }
     // Running from a source checkout (`tauri dev`).

@@ -230,16 +230,18 @@ impl PaneManager {
     }
 
     fn launch(&self, id: &str, spec: &PaneSpec) -> Result<SessionLaunch, String> {
-        let env = |key: &str| std::env::var(key).ok();
-        let is_file = |path: &str| std::path::Path::new(path).is_file();
-        let choices = shells::resolve(&env, &is_file);
+        let choices = crate::resolve_shells();
         let choice = choices
             .iter()
             .find(|c| c.name == spec.shell && c.executable.is_some())
             .ok_or_else(|| format!("{} is not installed", spec.shell))?;
         let base: BTreeMap<String, String> = std::env::vars().collect();
         let resources = shells::LaunchResources { hooks_dir: self.hooks_dir.clone(), integration: *self.integration.lock().unwrap() };
-        let mut launch = shells::launch(id, choice, &base, &resources, spec.cwd.as_deref())
+        #[cfg(windows)]
+        let launched = shells::launch(id, choice, &base, &resources, spec.cwd.as_deref());
+        #[cfg(not(windows))]
+        let launched = shells::unix::launch(id, choice, &base, &resources, spec.cwd.as_deref());
+        let mut launch = launched
             .ok_or_else(|| format!("cannot start {}", spec.shell))?;
         launch.columns = spec.cols.max(2);
         launch.rows = spec.rows.max(1);

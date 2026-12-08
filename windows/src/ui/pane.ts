@@ -10,7 +10,7 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
 import { activityLabel, forFinishedCommand, type PaneActivity } from "../core/paneActivity";
-import { api, Channel, type ExplainUpdate, type LaunchApp, type PaneEvent, type SavedPane, type Settings, type ShellChoice, type TerminalConfig } from "../ipc";
+import { api, Channel, type ExplainUpdate, type LaunchApp, type PaneEvent, type Platform, type SavedPane, type Settings, type ShellChoice, type TerminalConfig } from "../ipc";
 import { ChoiceMenu } from "./choiceMenu";
 import { h, ICONS, svgIcon } from "./dom";
 import { LinkProvider } from "./links";
@@ -22,6 +22,9 @@ export interface PaneHost {
   config(): TerminalConfig;
   shells(): ShellChoice[];
   osBuild: number;
+  platform: Platform;
+  /** Shells after which the app launcher menu is offered. */
+  launcherShells: string[];
   /** The focused pane of the tab in front, in the focused window. */
   isLookedAt(pane: PaneView): boolean;
   focusPane(pane: PaneView): void;
@@ -206,7 +209,7 @@ export class PaneView {
   private async pickShell(shell: ShellChoice) {
     this.removeMenu();
     this.hostApi.rememberShell(shell.name);
-    if (shell.name === "pwsh" && this.hostApi.settings().offerAppsAfterShell) {
+    if (this.hostApi.launcherShells.includes(shell.name) && this.hostApi.settings().offerAppsAfterShell) {
       const apps = await api.launcherApps().catch(() => [] as LaunchApp[]);
       if (apps.length > 0) {
         this.showAppMenu(shell, apps);
@@ -258,7 +261,7 @@ export class PaneView {
   private createTerminal() {
     const config = this.hostApi.config().settings;
     const term = new Terminal({
-      ...xtermOptions(config, this.hostApi.osBuild),
+      ...xtermOptions(config, this.hostApi.osBuild, this.hostApi.platform),
       fontSize: this.fontSize,
       linkHandler: {
         allowNonHttpProtocols: true,
@@ -674,7 +677,7 @@ export class PaneView {
     const config = this.hostApi.config().settings;
     this.fontSize = config.fontSizePx;
     if (this.term) {
-      const options = xtermOptions(config, this.hostApi.osBuild);
+      const options = xtermOptions(config, this.hostApi.osBuild, this.hostApi.platform);
       this.term.options.theme = xtermTheme(config);
       this.term.options.fontFamily = options.fontFamily;
       this.term.options.fontSize = this.fontSize;

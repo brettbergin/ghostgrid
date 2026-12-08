@@ -118,6 +118,9 @@ button { font: inherit; color: inherit; }
 .term-host { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .term-host .xterm { height: 100%; }
 .term-host .xterm-viewport { scrollbar-width: thin; }
+/* The pixels below the last row show the viewport, which xterm.css paints
+   black: let the pane's own terminal background show there instead. */
+.term-host .xterm .xterm-viewport { background-color: transparent; }
 .pane-dim { position: absolute; inset: 0; background: var(--dim-overlay); pointer-events: none; opacity: 1; transition: opacity 0.15s; }
 .pane.focused .pane-dim { opacity: 0; }
 

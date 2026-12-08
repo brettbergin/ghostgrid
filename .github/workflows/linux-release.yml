@@ -1,0 +1,132 @@
+# Builds ghostgrid for Linux (AppImage, .deb, .rpm; x86_64 and aarch64)
+# whenever a release is published, signs each package for the in-app
+# updater, and adds the packages and latest-linux.json (the update feed) to
+# that release. The Mac release (make release + gh release create on the
+# MacBook) publishes the release; this adds Linux to it on its own.
+#
+# Needs, in the repository's Actions settings:
+# - secret TAURI_SIGNING_PRIVATE_KEY (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+#   if the key has one): the updater signing key, the same one Windows uses.
+# - variable GHOSTGRID_UPDATER_PUBKEY: its public half, built into the app.
+#
+# Run it by hand (Actions > Linux release > Run workflow) to add Linux
+# packages to an existing release, e.g. one published before this existed.
+name: Linux release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and upload to (e.g. v0.3.10)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # 22.04: the oldest glibc and WebKitGTK 4.1 that Tauri supports,
+          # so the AppImage and .deb run on as many distributions as can be.
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - name: Version matches the tag
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::windows/package.json is $version but the release is $TAG"
+            exit 1
+          fi
+      - name: Signing key is set up
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          GHOSTGRID_UPDATER_PUBKEY: ${{ vars.GHOSTGRID_UPDATER_PUBKEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$GHOSTGRID_UPDATER_PUBKEY" ]; then
+            echo "::error::Set the TAURI_SIGNING_PRIVATE_KEY secret and GHOSTGRID_UPDATER_PUBKEY variable (see docs/linux.md, Releases)"
+            exit 1
+          fi
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libssl-dev libxdo-dev file
+      - name: Toolchain
+        run: |
+          rustup toolchain install 1.86.0 --profile minimal
+          rustup default 1.86.0
+          node --version
+          rustc --version
+      - name: npm ci
+        run: npm ci
+      - name: Build and sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GHOSTGRID_UPDATER_PUBKEY: ${{ vars.GHOSTGRID_UPDATER_PUBKEY }}
+        run: npx tauri build
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: linux-${{ matrix.arch }}
+          path: |
+            windows/target/release/bundle/appimage/*.AppImage
+            windows/target/release/bundle/appimage/*.AppImage.sig
+            windows/target/release/bundle/deb/*.deb
+            windows/target/release/bundle/deb/*.deb.sig
+            windows/target/release/bundle/rpm/*.rpm
+            windows/target/release/bundle/rpm/*.rpm.sig
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Upload to the release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          path: packages
+          pattern: linux-*
+      - name: Update feed
+        run: |
+          version="${TAG#v}"
+          node windows/scripts/linux-feed.mjs packages "$version" > latest-linux.json
+          cat latest-linux.json
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find packages -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) -print0 \
+            | xargs -0 gh release upload "$TAG" --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" latest-linux.json --clobber --repo "$GITHUB_REPOSITORY"

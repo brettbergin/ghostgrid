@@ -233,10 +233,11 @@ impl ConfigValues {
     }
 }
 
-/// Where the Ghostty config is on Windows. GHOSTGRID_CONFIG wins (as is,
-/// so a wrong path shows up as an error); otherwise, for each base folder
-/// in [$XDG_CONFIG_HOME, %USERPROFILE%\.config, %LOCALAPPDATA%,
-/// %APPDATA%], `ghostty\config.ghostty` then `ghostty\config`.
+/// Where the Ghostty config is. GHOSTGRID_CONFIG wins (as is, so a wrong
+/// path shows up as an error); otherwise, for each base folder in
+/// [$XDG_CONFIG_HOME, %USERPROFILE%\.config, %LOCALAPPDATA%, %APPDATA%,
+/// $HOME/.config], `ghostty\config.ghostty` then `ghostty\config`. On
+/// Linux only the first and last are set, which is where Ghostty looks.
 pub fn find_config(
     env: &dyn Fn(&str) -> Option<String>,
     exists: &dyn Fn(&Path) -> bool,
@@ -250,6 +251,7 @@ pub fn find_config(
         set("USERPROFILE").map(|p| PathBuf::from(p).join(".config")),
         set("LOCALAPPDATA").map(PathBuf::from),
         set("APPDATA").map(PathBuf::from),
+        set("HOME").map(|p| PathBuf::from(p).join(".config")),
     ];
     bases.into_iter().flatten().find_map(|base| {
         ["config.ghostty", "config"]

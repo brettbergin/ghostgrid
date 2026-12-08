@@ -6,9 +6,10 @@ import type { IBufferLine, ILink, ILinkProvider, Terminal } from "@xterm/xterm";
 import { api } from "../ipc";
 
 const URL_PATTERN = /\b(?:https?:\/\/|mailto:|file:\/\/)[^\s"'<>`]+[^\s"'<>`.,;:!?)\]}]/g;
-// Windows paths (C:\x, \\server\x), home paths (~\x, ~/x) and relative
-// paths with a separator (src\main.rs, ./build.ps1).
-const PATH_PATTERN = /(?:[A-Za-z]:[\\/]|\\\\|~[\\/]|\.{1,2}[\\/]|[\w.-]+[\\/])[^\s"'<>|*?]*[^\s"'<>|*?.,;:!)\]}]/g;
+// Windows paths (C:\x, \\server\x), absolute POSIX paths (/home/x, Linux and
+// WSL), home paths (~\x, ~/x) and relative paths with a separator
+// (src\main.rs, ./build.ps1).
+const PATH_PATTERN = /(?:[A-Za-z]:[\\/]|\\\\|\/(?=[\w.~-])|~[\\/]|\.{1,2}[\\/]|[\w.-]+[\\/])[^\s"'<>|*?]*[^\s"'<>|*?.,;:!)\]}]/g;
 
 function lineText(line: IBufferLine | undefined): string {
   return line ? line.translateToString(true) : "";

@@ -3,6 +3,9 @@
 A Windows terminal where each tab is an animated, auto-balanced grid of
 panes: the Windows counterpart of the macOS app in the repository root.
 
+The same app also builds for Linux (`./build.sh`); its differences,
+packages and releases are in [docs/linux.md](../docs/linux.md).
+
 Ghostty has no Windows build and libghostty no Windows embedding, so this
 one is built on Tauri 2 and xterm.js instead. It reads your own Ghostty
 config (theme, fonts, padding, cursor, opacity, scrollback) and maps what
@@ -603,7 +606,7 @@ Ghostty ships (iTerm2-Color-Schemes, MIT) there before a build, so any
   pane's output into command blocks), starting the helper (`helper.rs`),
   the settings and session files (`store.rs`), the Ghostty config
   (`config.rs`), the model requests (`explain.rs`), updates
-  (`updates.rs`), and the Windows calls (`platform.rs`: clipboard, opening
+  (`updates.rs`), and the Windows calls (`platform/windows.rs`: clipboard, opening
   links and files, `gg` and PATH, and `WindowFromPoint` for drags).
   `installer-hooks.nsh` adds the Explorer entries.
 - `crates\ghostgrid-core`: platform-neutral Rust with contract tests

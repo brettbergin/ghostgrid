@@ -1,6 +1,7 @@
-//! ghostgrid for Windows: the app process. It owns the windows, talks to the
-//! session helper for every pane, keeps the session and settings, and
-//! serves the web views (one per window) through the commands below.
+//! ghostgrid for Windows and Linux: the app process. It owns the windows,
+//! talks to the session helper for every pane, keeps the session and
+//! settings, and serves the web views (one per window) through the
+//! commands below.
 
 mod config;
 mod explain;
@@ -246,6 +247,10 @@ struct InitData {
     updates_configured: bool,
     /// For xterm.js's ConPTY handling (reflow differs by Windows build).
     os_build: u32,
+    /// "windows" or "linux": labels, and whether xterm.js handles ConPTY.
+    platform: &'static str,
+    /// The shells after which the app launcher menu is offered.
+    launcher_shells: Vec<String>,
     /// GHOSTGRID_DEBUG is set: the web view logs relayouts (debug_log).
     debug: bool,
 }
@@ -269,10 +274,23 @@ fn debug_log(window: WebviewWindow, line: String) {
     }
 }
 
-fn resolve_shells() -> Vec<ShellChoice> {
+pub(crate) fn resolve_shells() -> Vec<ShellChoice> {
     let env = |key: &str| std::env::var(key).ok();
     let is_file = |path: &str| Path::new(path).is_file();
-    shells::resolve(&env, &is_file)
+    #[cfg(windows)]
+    return shells::resolve(&env, &is_file);
+    #[cfg(not(windows))]
+    return shells::unix::resolve(&env, &is_file);
+}
+
+const PLATFORM: &str = if cfg!(windows) { "windows" } else { "linux" };
+
+fn launcher_shells() -> Vec<String> {
+    #[cfg(windows)]
+    let names: &[&str] = &["pwsh"];
+    #[cfg(not(windows))]
+    let names: &[&str] = &shells::unix::LAUNCHER_SHELLS;
+    names.iter().map(|s| s.to_string()).collect()
 }
 
 #[tauri::command]
@@ -288,6 +306,8 @@ fn window_init(window: WebviewWindow, state: State) -> InitData {
         home: paths::home().display().to_string(),
         updates_configured: updates::configured(),
         os_build: platform::os_build(),
+        platform: PLATFORM,
+        launcher_shells: launcher_shells(),
         debug: debugging(),
     }
 }
@@ -332,8 +352,11 @@ fn get_shells() -> Vec<ShellChoice> {
 #[tauri::command]
 fn get_launcher_apps(state: State) -> Vec<LaunchApp> {
     let env = |key: &str| std::env::var(key).ok();
-    let dirs = launcher::default_search_dirs(&env);
-    let extensions = launcher::default_extensions(&env);
+    #[cfg(windows)]
+    let (dirs, extensions) = (launcher::default_search_dirs(&env), launcher::default_extensions(&env));
+    // Programs have no extensions on Linux: each name as is.
+    #[cfg(not(windows))]
+    let (dirs, extensions) = (shells::unix::search_dirs(&env), vec![String::new()]);
     let is_file = |path: &str| Path::new(path).is_file();
     launcher::resolve(&state.store.settings().launcher_entries, &dirs, &extensions, &is_file)
 }
@@ -530,13 +553,7 @@ fn tab_to_new_window(handle: AppHandle, state: State, tab: Tab, x: f64, y: f64) 
 /// tab bar).
 #[tauri::command]
 async fn drop_query(handle: AppHandle, window: WebviewWindow, state: State<'_>, kind: String, x: f64, y: f64) -> Result<Option<DropTarget>, String> {
-    let scale = window.scale_factor().unwrap_or(1.0);
-    let Some(hwnd) = platform::window_at((x * scale) as i32, (y * scale) as i32) else { return Ok(None) };
-    let target = handle
-        .webview_windows()
-        .into_values()
-        .find(|w| w.label() != window.label() && w.hwnd().ok().map(|h| h.0 as isize) == Some(hwnd));
-    let Some(target) = target else { return Ok(None) };
+    let Some(target) = window_under(&handle, &window, x, y) else { return Ok(None) };
     let id = state.next_query.fetch_add(1, Ordering::SeqCst);
     let (tx, rx) = oneshot::channel();
     state.queries.lock().unwrap().insert(id, tx);
@@ -544,6 +561,38 @@ async fn drop_query(handle: AppHandle, window: WebviewWindow, state: State<'_>, 
     let answer = tokio::time::timeout(Duration::from_millis(800), rx).await.ok().and_then(|r| r.ok()).flatten();
     state.queries.lock().unwrap().remove(&id);
     Ok(answer.map(|index| DropTarget { label: target.label().to_string(), index }))
+}
+
+/// The other ghostgrid window under a screen point (logical pixels).
+#[cfg(windows)]
+fn window_under(handle: &AppHandle, from: &WebviewWindow, x: f64, y: f64) -> Option<WebviewWindow> {
+    let scale = from.scale_factor().unwrap_or(1.0);
+    let hwnd = platform::window_at((x * scale) as i32, (y * scale) as i32)?;
+    handle
+        .webview_windows()
+        .into_values()
+        .find(|w| w.label() != from.label() && w.hwnd().ok().map(|h| h.0 as isize) == Some(hwnd))
+}
+
+/// The other ghostgrid window under a screen point (logical pixels), from
+/// each window's frame: the focused one first, then any. Wayland does not
+/// tell apps where their windows are, so there a pane or tab can only be
+/// dropped into a new window, not onto another one.
+#[cfg(not(windows))]
+fn window_under(handle: &AppHandle, from: &WebviewWindow, x: f64, y: f64) -> Option<WebviewWindow> {
+    let contains = |w: &WebviewWindow| -> bool {
+        let scale = w.scale_factor().unwrap_or(1.0);
+        let (Ok(pos), Ok(size)) = (w.outer_position(), w.outer_size()) else { return false };
+        if w.is_minimized().unwrap_or(false) || !w.is_visible().unwrap_or(true) {
+            return false;
+        }
+        let pos = pos.to_logical::<f64>(scale);
+        let size = size.to_logical::<f64>(scale);
+        x >= pos.x && x < pos.x + size.width && y >= pos.y && y < pos.y + size.height
+    };
+    let mut others: Vec<WebviewWindow> = handle.webview_windows().into_values().filter(|w| w.label() != from.label()).collect();
+    others.sort_by_key(|w| !w.is_focused().unwrap_or(false));
+    others.into_iter().find(contains)
 }
 
 #[tauri::command]

@@ -1,16 +1,27 @@
-//! In-app updates (Tauri's updater, the Windows counterpart of Sparkle):
-//! checks the latest GitHub release's `latest-windows.json` once a day and
-//! from the menu, and installs a signed update, relaunching after.
+//! In-app updates (Tauri's updater, the Windows and Linux counterpart of
+//! Sparkle): checks the latest GitHub release's `latest-windows.json` or
+//! `latest-linux.json` once a day and from the menu, and installs a signed
+//! update, relaunching after.
 //!
 //! An installed ghostgrid only takes updates signed with the key whose
 //! public half is built in (GHOSTGRID_UPDATER_PUBKEY at build time; see
-//! README, "Windows releases"). A build without it never checks.
+//! README, "Windows releases", and docs/linux.md). A build without it never
+//! checks.
+//!
+//! On Linux an update replaces the package the app came in: the AppImage
+//! file itself, or the .deb / .rpm (installed through pkexec, which asks
+//! for the user's password). A build that is not one of those (cargo, a
+//! distribution's own package) never checks: it would not know what to
+//! replace.
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 const PUBKEY: Option<&str> = option_env!("GHOSTGRID_UPDATER_PUBKEY");
+#[cfg(windows)]
 const ENDPOINT: &str = "https://github.com/brettbergin/ghostgrid/releases/latest/download/latest-windows.json";
+#[cfg(not(windows))]
+const ENDPOINT: &str = "https://github.com/brettbergin/ghostgrid/releases/latest/download/latest-linux.json";
 const DAY: f64 = 86_400.0;
 /// How often the footer's "new version" note looks again (quietly).
 const FOOTER_PROBE: f64 = 6.0 * 3600.0;
@@ -23,12 +34,24 @@ pub struct UpdateInfo {
 }
 
 pub fn configured() -> bool {
-    PUBKEY.is_some_and(|k| !k.trim().is_empty())
+    PUBKEY.is_some_and(|k| !k.trim().is_empty()) && packaged()
+}
+
+/// Whether this build came in a package the updater can replace (Linux:
+/// AppImage, .deb or .rpm, as `tauri build` marks them).
+#[cfg(windows)]
+fn packaged() -> bool {
+    true
+}
+
+#[cfg(not(windows))]
+fn packaged() -> bool {
+    tauri::utils::platform::bundle_type().is_some()
 }
 
 pub fn plugin<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     match PUBKEY {
-        Some(key) if !key.trim().is_empty() => builder.plugin(tauri_plugin_updater::Builder::new().pubkey(key).build()),
+        Some(key) if configured() => builder.plugin(tauri_plugin_updater::Builder::new().pubkey(key).build()),
         _ => builder,
     }
 }
@@ -42,7 +65,11 @@ async fn find(handle: &AppHandle) -> Result<Option<tauri_plugin_updater::Update>
 
 pub async fn check(handle: &AppHandle) -> Result<Option<UpdateInfo>, String> {
     if !configured() {
-        return Err("this build of ghostgrid has no update key, so it does not update itself".into());
+        return Err(if PUBKEY.is_some_and(|k| !k.trim().is_empty()) {
+            "this ghostgrid was not installed from a release package (AppImage, .deb or .rpm), so it does not update itself".into()
+        } else {
+            "this build of ghostgrid has no update key, so it does not update itself".into()
+        });
     }
     let update = find(handle).await?;
     let info = update.map(|u| UpdateInfo { version: u.version.clone(), notes: u.body.clone() });

@@ -1,25 +1,26 @@
 // ghostgrid-sessiond: owns every ghostgrid pane's shell (each in its own
-// ConPTY) so the shells keep running when the app quits. ghostgrid starts it
-// on demand, detached from itself, one per user and logon session and
-// protocol version, and talks to it over a named pipe, one connection per
-// pane (see ghostgrid_core::protocol). It exits on its own once it has had
-// no shells and no connections for 30 seconds.
+// pseudoconsole: ConPTY on Windows, a pty on Linux) so the shells keep
+// running when the app quits. ghostgrid starts it on demand, detached from
+// itself, one per user (and logon session on Windows) and protocol version,
+// and talks to it over a named pipe (Windows) or Unix socket (Linux), one
+// connection per pane (see ghostgrid_core::protocol). It exits on its own
+// once it has had no shells and no connections for 30 seconds.
 //
-// Usage: ghostgrid-sessiond --pipe <name> [--log <path>]
+// Usage: ghostgrid-sessiond --pipe <name or socket path> [--log <path>]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, unix)))]
 fn main() {
-    eprintln!("ghostgrid-sessiond runs on Windows only");
+    eprintln!("ghostgrid-sessiond runs on Windows and Linux only");
     std::process::exit(64);
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, unix))]
 fn main() {
     server::main();
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, unix))]
 mod server {
     use std::collections::HashMap;
     use std::fs::OpenOptions;
@@ -31,10 +32,12 @@ mod server {
     use ghostgrid_core::history::OutputHistory;
     use ghostgrid_core::protocol::{FrameDecoder, SessionLaunch, SessionMessage, PROTOCOL_VERSION};
     use ghostgrid_core::quit_sender::QuitSender;
-    use ghostgrid_sessiond::pipe;
+    #[cfg(windows)]
+    use ghostgrid_sessiond::pipe as platform;
+    #[cfg(unix)]
+    use ghostgrid_sessiond::unix as platform;
     use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    use tokio::net::windows::named_pipe::NamedPipeServer;
+    use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
     use tokio::sync::mpsc;
 
     static LOG: OnceLock<Mutex<Option<std::fs::File>>> = OnceLock::new();
@@ -145,6 +148,8 @@ mod server {
         fn spawn(self: &Arc<Self>, launch: &SessionLaunch) -> Result<Arc<Session>, String> {
             let size = PtySize { rows: launch.rows.max(1), cols: launch.columns.max(1), pixel_width: 0, pixel_height: 0 };
             let pair = native_pty_system().openpty(size).map_err(|e| format!("openpty: {e}"))?;
+            #[cfg(unix)]
+            set_utf8_input(pair.master.as_ref());
             let mut command = CommandBuilder::new(&launch.executable);
             if launch.arguments.len() > 1 {
                 command.args(&launch.arguments[1..]);
@@ -226,9 +231,24 @@ mod server {
         }
     }
 
-    async fn serve(server: Arc<Server>, mut pipe: NamedPipeServer) {
+    /// The kernel's line discipline treats input as UTF-8 (IUTF8), so
+    /// backspace in canonical mode erases a whole character, not one byte
+    /// of it (the macOS helper does the same; portable-pty does not).
+    #[cfg(unix)]
+    fn set_utf8_input(master: &dyn MasterPty) {
+        let Some(fd) = master.as_raw_fd() else { return };
+        // SAFETY: tcgetattr/tcsetattr on a live pty fd with a zeroed termios.
+        unsafe {
+            let mut termios: libc::termios = std::mem::zeroed();
+            if libc::tcgetattr(fd, &mut termios) == 0 {
+                termios.c_iflag |= libc::IUTF8;
+                libc::tcsetattr(fd, libc::TCSANOW, &termios);
+            }
+        }
+    }
+
+    async fn serve<S: AsyncRead + AsyncWrite + Unpin>(server: Arc<Server>, mut pipe: S, peer: Option<u32>) {
         let connection = server.next_connection.fetch_add(1, Ordering::SeqCst);
-        let peer = pipe::client_pid(&pipe);
         server.state.lock().unwrap().connections += 1;
         let (outbox, mut inbox) = mpsc::channel::<SessionMessage>(256);
         let closer: Closer = Arc::new(tokio::sync::Notify::new());
@@ -338,13 +358,13 @@ mod server {
     }
 
     fn describe_sender(pid: Option<u32>) -> String {
-        let path = pid.and_then(pipe::process_path);
-        let parent = path.as_ref().and(pid).and_then(pipe::parent_pid);
+        let path = pid.and_then(platform::process_path);
+        let parent = path.as_ref().and(pid).and_then(platform::parent_pid);
         QuitSender {
             pid,
             path,
             parent_pid: parent,
-            parent_path: parent.and_then(pipe::process_path),
+            parent_path: parent.and_then(platform::process_path),
         }
         .to_string()
     }
@@ -352,7 +372,7 @@ mod server {
     pub fn main() {
         let args: Vec<String> = std::env::args().collect();
         let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
-        let name = value("--pipe").or_else(|| pipe::pipe_name().ok());
+        let name = value("--pipe").or_else(|| ghostgrid_sessiond::endpoint::default_name().ok());
         let Some(name) = name else {
             eprintln!("usage: ghostgrid-sessiond --pipe <name> [--log <path>]");
             std::process::exit(64);
@@ -362,57 +382,106 @@ mod server {
 
         let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("tokio runtime");
         runtime.block_on(async move {
-            let security = match pipe::UserOnly::new() {
-                Ok(s) => s,
+            let server = Arc::new(Server { state: Mutex::new(State::default()), next_connection: AtomicU64::new(1) });
+            listen(server, name).await;
+        });
+    }
+
+    /// Exits once the helper has had no shells and no connections for 30
+    /// seconds (`cleanup` runs first).
+    fn exit_when_idle(server: Arc<Server>, cleanup: impl Fn() + Send + 'static) {
+        tokio::spawn(async move {
+            let mut idle_since: Option<Instant> = Some(Instant::now());
+            loop {
+                tokio::time::sleep(Duration::from_secs(10)).await;
+                if !server.idle() {
+                    idle_since = None;
+                    continue;
+                }
+                let since = *idle_since.get_or_insert_with(Instant::now);
+                if since.elapsed() >= Duration::from_secs(30) {
+                    log("idle: exiting");
+                    cleanup();
+                    std::process::exit(0);
+                }
+            }
+        });
+    }
+
+    #[cfg(windows)]
+    async fn listen(server: Arc<Server>, name: String) {
+        let security = match platform::UserOnly::new() {
+            Ok(s) => s,
+            Err(e) => {
+                log(&format!("security descriptor: {e}"));
+                std::process::exit(1);
+            }
+        };
+        let mut listener = match platform::create_server(&name, &security, true) {
+            Ok(l) => l,
+            Err(e) => {
+                // Another helper already serves this pipe: it owns the shells.
+                log(&format!("not starting, {name} is taken: {e}"));
+                std::process::exit(0);
+            }
+        };
+        log(&format!("listening on {name} (pid {})", std::process::id()));
+        exit_when_idle(server.clone(), || {});
+
+        loop {
+            if let Err(e) = listener.connect().await {
+                log(&format!("connect: {e}"));
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                continue;
+            }
+            let connected = listener;
+            listener = match platform::create_server(&name, &security, false) {
+                Ok(l) => l,
                 Err(e) => {
-                    log(&format!("security descriptor: {e}"));
+                    log(&format!("create pipe instance: {e}"));
                     std::process::exit(1);
                 }
             };
-            let mut listener = match pipe::create_server(&name, &security, true) {
-                Ok(l) => l,
+            let peer = platform::client_pid(&connected);
+            tokio::spawn(serve(server.clone(), connected, peer));
+        }
+    }
+
+    #[cfg(unix)]
+    async fn listen(server: Arc<Server>, name: String) {
+        let listener = match platform::bind(&name).await {
+            Ok(l) => l,
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+                // Another helper already serves this socket: it owns the shells.
+                log(&format!("not starting, {name} is taken: {e}"));
+                std::process::exit(0);
+            }
+            Err(e) => {
+                log(&format!("listen on {name}: {e}"));
+                std::process::exit(1);
+            }
+        };
+        log(&format!("listening on {name} (pid {})", std::process::id()));
+        let path = name.clone();
+        exit_when_idle(server.clone(), move || {
+            let _ = std::fs::remove_file(&path);
+        });
+        let me = platform::uid();
+        loop {
+            let stream = match listener.accept().await {
+                Ok((stream, _)) => stream,
                 Err(e) => {
-                    // Another helper already serves this pipe: it owns the shells.
-                    log(&format!("not starting, {name} is taken: {e}"));
-                    std::process::exit(0);
-                }
-            };
-            log(&format!("listening on {name} (pid {})", std::process::id()));
-            let server = Arc::new(Server { state: Mutex::new(State::default()), next_connection: AtomicU64::new(1) });
-
-            let idle_server = server.clone();
-            tokio::spawn(async move {
-                let mut idle_since: Option<Instant> = Some(Instant::now());
-                loop {
-                    tokio::time::sleep(Duration::from_secs(10)).await;
-                    if !idle_server.idle() {
-                        idle_since = None;
-                        continue;
-                    }
-                    let since = *idle_since.get_or_insert_with(Instant::now);
-                    if since.elapsed() >= Duration::from_secs(30) {
-                        log("idle: exiting");
-                        std::process::exit(0);
-                    }
-                }
-            });
-
-            loop {
-                if let Err(e) = listener.connect().await {
-                    log(&format!("connect: {e}"));
+                    log(&format!("accept: {e}"));
                     tokio::time::sleep(Duration::from_millis(50)).await;
                     continue;
                 }
-                let connected = listener;
-                listener = match pipe::create_server(&name, &security, false) {
-                    Ok(l) => l,
-                    Err(e) => {
-                        log(&format!("create pipe instance: {e}"));
-                        std::process::exit(1);
-                    }
-                };
-                tokio::spawn(serve(server.clone(), connected));
+            };
+            match platform::peer(&stream) {
+                Some((uid, pid)) if uid == me => {
+                    tokio::spawn(serve(server.clone(), stream, pid));
+                }
+                other => log(&format!("refused a connection from another user ({other:?})")),
             }
-        });
+        }
     }
 }
