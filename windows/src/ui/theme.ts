@@ -4,7 +4,7 @@
 // foreground so the window reads as one surface.
 import type { ITerminalOptions, ITheme } from "@xterm/xterm";
 import { accentFromStored } from "../core/accent";
-import type { TerminalSettings, Theme } from "../ipc";
+import type { Platform, TerminalSettings, Theme } from "../ipc";
 
 const ANSI = [
   "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
@@ -49,7 +49,7 @@ function fontStack(fonts: string[]): string {
   return [...quoted, "monospace"].join(", ");
 }
 
-export function xtermOptions(settings: TerminalSettings, osBuild: number): ITerminalOptions {
+export function xtermOptions(settings: TerminalSettings, osBuild: number, platform: Platform = "windows"): ITerminalOptions {
   return {
     fontFamily: fontStack(settings.fontFamily),
     fontSize: settings.fontSizePx,
@@ -63,8 +63,9 @@ export function xtermOptions(settings: TerminalSettings, osBuild: number): ITerm
     allowTransparency: settings.backgroundOpacity < 1,
     allowProposedApi: true,
     rightClickSelectsWord: false,
-    // ConPTY reflows on resize itself; xterm must not do it twice.
-    windowsPty: { backend: "conpty", buildNumber: osBuild || undefined },
+    // ConPTY reflows on resize itself; xterm must not do it twice. A
+    // Linux pty does not, so there xterm.js reflows as usual.
+    ...(platform === "windows" ? { windowsPty: { backend: "conpty" as const, buildNumber: osBuild || undefined } } : {}),
     macOptionIsMeta: false,
     scrollOnUserInput: true,
     smoothScrollDuration: 0,

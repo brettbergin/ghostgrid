@@ -285,6 +285,8 @@ fn settings_serialize_in_camel_case() {
     }
 }
 
+// Windows paths, joined by std::path as Windows joins them.
+#[cfg(windows)]
 #[test]
 fn themes_are_found_by_path_or_in_each_folder() {
     let files: HashMap<PathBuf, String> = [
@@ -304,4 +306,21 @@ fn themes_are_found_by_path_or_in_each_folder() {
         Some("d")
     );
     assert_eq!(theme_lookup("Nope", &dirs, &read), None);
+}
+
+#[cfg(unix)]
+#[test]
+fn themes_are_found_on_linux() {
+    let files: HashMap<PathBuf, String> = [
+        (PathBuf::from("/home/me/.config/ghostty/themes/Mocha"), "a".to_string()),
+        (PathBuf::from("/usr/share/ghostty/themes/Latte"), "c".into()),
+        (PathBuf::from("/home/me/mine.theme"), "d".into()),
+    ]
+    .into_iter()
+    .collect();
+    let read = |path: &Path| files.get(path).cloned();
+    let dirs = [PathBuf::from("/home/me/.config/ghostty/themes"), PathBuf::from("/usr/share/ghostty/themes")];
+    assert_eq!(theme_lookup("Mocha", &dirs, &read).as_deref(), Some("a"));
+    assert_eq!(theme_lookup("Latte", &dirs, &read).as_deref(), Some("c"));
+    assert_eq!(theme_lookup("/home/me/mine.theme", &dirs, &read).as_deref(), Some("d"));
 }

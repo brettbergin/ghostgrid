@@ -104,7 +104,7 @@ export class SettingsPanel {
         h("div", { class: "setting" }, h("span", { class: "setting-label", text: "Last shell" }), h("span", { text: shellTitle ?? "none yet" }), s.lastShell ? h("button", { class: "panel-button", text: "Forget", onclick: () => this.set({ lastShell: null }) }) : null),
         this.toggle("Keep shells running after quitting", "keepShellsRunning", "They come back, with their output, when ghostgrid opens again."),
       ),
-      this.section("PowerShell app launcher", this.toggle("Offer apps after choosing PowerShell", "offerAppsAfterShell"), this.launcherEditor()),
+      this.section(`${this.launcherShellTitle()} app launcher`, this.toggle(`Offer apps after choosing ${this.launcherShellTitle(" or ")}`, "offerAppsAfterShell"), this.launcherEditor()),
       this.section("Accent color", ...this.accentPicker()),
       this.section(
         "Panes",
@@ -136,12 +136,12 @@ export class SettingsPanel {
         h("div", { class: "setting" }, h("span", { class: "setting-label", text: "Config" }), h("code", { text: c.path + (c.exists ? "" : " (not there yet)") })),
         c.error ? h("div", { class: "setting error", text: c.error }) : null,
         h("div", { class: "setting" }, h("span", { class: "setting-label", text: "Windows restored" }), h("span", { text: restores === "never" ? "never (window-save-state = never)" : restores === "always" ? "always" : s.keepShellsRunning ? "yes, with kept shells" : "no (window-save-state = default)" })),
-        c.settings.unsupported.length ? h("div", { class: "setting" }, h("span", { class: "setting-label", text: "Not on Windows" }), h("span", { class: "setting-help", text: c.settings.unsupported.join(", ") })) : null,
+        c.settings.unsupported.length ? h("div", { class: "setting" }, h("span", { class: "setting-label", text: this.data.platform === "linux" ? "Not on Linux" : "Not on Windows" }), h("span", { class: "setting-help", text: c.settings.unsupported.join(", ") })) : null,
         h("div", { class: "setting" }, h("button", { class: "panel-button", text: "Open Config", onclick: () => void api.openConfig() }), h("button", { class: "panel-button", text: "Reload", onclick: () => void api.reloadConfig() })),
       ),
       this.section(
         "Updates and command line",
-        this.data.updatesConfigured ? this.toggle("Check for updates once a day", "checkForUpdates") : h("div", { class: "setting setting-help", text: "This build has no update key, so it does not update itself." }),
+        this.data.updatesConfigured ? this.toggle("Check for updates once a day", "checkForUpdates") : h("div", { class: "setting setting-help", text: this.data.platform === "linux" ? "This ghostgrid was not installed from a release (AppImage, .deb or .rpm) with an update key, so it does not update itself." : "This build has no update key, so it does not update itself." }),
         h("div", { class: "setting" }, h("span", { class: "setting-label", text: "gg command" }), this.ggButton()),
         h("div", { class: "setting setting-help", text: `ghostgrid ${this.data.version}` }),
       ),
@@ -201,6 +201,12 @@ export class SettingsPanel {
       ...rows,
       h("div", { class: "setting setting-help", text: "The focused pane's outline, the shell menu's keys, git branches and drop targets use this color. Each stays legible on dark and light terminal backgrounds; terminal colors themselves come from your Ghostty config." }),
     ];
+  }
+
+  /** "PowerShell" on Windows; "zsh and bash" (or "zsh or bash") on Linux. */
+  private launcherShellTitle(joiner = " and "): string {
+    const titles = this.data.launcherShells.map((name) => (name === "pwsh" ? "PowerShell" : (this.data.shells.find((s) => s.name === name)?.title ?? name)));
+    return titles.join(joiner);
   }
 
   private ggButton(): HTMLElement {

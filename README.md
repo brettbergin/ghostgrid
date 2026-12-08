@@ -2,13 +2,13 @@
 
 <p align="center">
   A terminal where every tab is an animated, self-balancing grid of panes.<br>
-  Built on Ghostty's engine on macOS, with a Windows app that works the same way.
+  Built on Ghostty's engine on macOS, with Windows and Linux apps that work the same way.
 </p>
 
 <p align="center">
   <a href="https://github.com/brettbergin/ghostgrid/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/brettbergin/ghostgrid/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/brettbergin/ghostgrid/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/brettbergin/ghostgrid"></a>
-  <img alt="Platforms: macOS and Windows" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows-blue">
+  <img alt="Platforms: macOS, Windows and Linux" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-blue">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
 </p>
 
@@ -97,7 +97,7 @@ brew install --cask brettbergin/tap/ghostgrid
   unmistakable red BROADCAST state while it is on.
 - **Shell picker and app launcher.** Choose a shell per pane (zsh, nushell
   or bash on macOS; PowerShell, Command Prompt, Git Bash, WSL and nushell
-  on Windows), then optionally launch an app in it from your own list,
+  on Windows; zsh, nushell, bash and fish on Linux), then optionally launch an app in it from your own list,
   such as `claude`, `opencode`, `lazygit` or `btop`.
 - **`gg`.** `gg` opens a pane in the current folder from any terminal, and
   `gg ~/code/api ~/code/web` opens one per folder.
@@ -118,19 +118,19 @@ brew install --cask brettbergin/tap/ghostgrid
 Ask a local model why a command failed, or what a piece of output means.
 It is off until you turn it on. See [LLM integration](#llm-integration).
 
-### Two platforms, one design
+### Three platforms, one design
 
-| | macOS | Windows |
-|---|---|---|
-| Terminal engine | [libghostty](https://ghostty.org) (Ghostty's engine) | [xterm.js](https://xtermjs.org) |
-| App | Swift and AppKit | [Tauri 2](https://tauri.app), Rust and TypeScript |
-| Runs on | macOS 14 or later, Apple silicon | Windows 10 (1809 or later) and 11, x64 |
-| Shortcuts | Cmd | Ctrl+Shift and Ctrl+Alt |
-| Docs | [docs/macos.md](docs/macos.md) | [windows/README.md](windows/README.md) |
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Terminal engine | [libghostty](https://ghostty.org) (Ghostty's engine) | [xterm.js](https://xtermjs.org) | [xterm.js](https://xtermjs.org) |
+| App | Swift and AppKit | [Tauri 2](https://tauri.app), Rust and TypeScript | the Windows app, built for Linux (WebKitGTK) |
+| Runs on | macOS 14 or later, Apple silicon | Windows 10 (1809 or later) and 11, x64 | x86_64 and aarch64 with WebKitGTK 4.1 (Ubuntu 22.04+, Debian 12, Fedora 38+, Arch), X11 and Wayland |
+| Shortcuts | Cmd | Ctrl+Shift and Ctrl+Alt | Ctrl+Shift and Ctrl+Alt |
+| Docs | [docs/macos.md](docs/macos.md) | [windows/README.md](windows/README.md) | [docs/linux.md](docs/linux.md) |
 
-Ghostty has no Windows build, so the Windows app pairs the same grid,
-tabs, kept shells, command blocks and explain panel with xterm.js, and maps
-what it can from your Ghostty config.
+libghostty has no embedding API for Windows or Linux yet, so those apps
+pair the same grid, tabs, kept shells, command blocks and explain panel
+with xterm.js, and map what they can from your Ghostty config.
 
 ## Install
 
@@ -150,6 +150,22 @@ ghostgrid checks for a new release once a day and updates itself in place;
 your shells keep running through the update. **ghostgrid > Check for
 Updates...** checks now, and `brew upgrade --cask ghostgrid` works too.
 
+### Linux
+
+Every release has an AppImage, a .deb and an .rpm for x86_64 and aarch64
+on the [latest release](https://github.com/brettbergin/ghostgrid/releases/latest)
+page:
+
+```bash
+sudo apt install ./ghostgrid_<version>_amd64.deb     # Debian, Ubuntu
+sudo dnf install ./ghostgrid-<version>-1.x86_64.rpm  # Fedora
+chmod +x ghostgrid_<version>_amd64.AppImage && ./ghostgrid_<version>_amd64.AppImage  # anywhere
+```
+
+Each updates itself in place, as on macOS, and your shells keep running
+through the update. Turn on **Settings > Put gg on PATH** for `gg`. More in
+[docs/linux.md](docs/linux.md).
+
 ### Windows
 
 Releases do not include a Windows installer yet, so build it from source.
@@ -167,7 +183,7 @@ Prerequisites and the other build tasks are in
 
 Open ghostgrid, pick a shell, then add panes and watch the grid rebalance.
 
-| Action | macOS | Windows |
+| Action | macOS | Windows and Linux |
 |---|---|---|
 | New pane | Cmd+D | Ctrl+Shift+D |
 | New pane, choosing the shell | Cmd+Shift+D | Ctrl+Alt+Shift+D |
@@ -191,10 +207,12 @@ gg ~/code/api  # a pane in that folder; several folders open several panes
 ```
 
 On macOS you can also drop a folder on the Dock icon. On Windows, turn on
-**Settings > Put gg on PATH**, or use **Open in ghostgrid** in Explorer.
+**Settings > Put gg on PATH**, or use **Open in ghostgrid** in Explorer;
+on Linux, the same setting puts `gg` in `~/.local/bin`.
 
 Every key, setting and behavior is in the reference for
-[macOS](docs/macos.md) and [Windows](windows/README.md).
+[macOS](docs/macos.md), [Windows](windows/README.md) and
+[Linux](docs/linux.md).
 
 ## LLM integration
 
@@ -213,7 +231,7 @@ feature that asks the model, and each feature has its own toggle under it:
   in, a panel at the bottom of the pane says why it failed and suggests one
   command to fix it, streaming in as the model writes. The panel never
   takes the keyboard, so a reflexive Return cannot run the suggestion.
-  Press Cmd+Shift+E (Ctrl+Shift+E on Windows) to focus it; then Return
+  Press Cmd+Shift+E (Ctrl+Shift+E on Windows and Linux) to focus it; then Return
   types the fix and runs it, and Escape dismisses it.
 - **Explain This.** Select any text in a pane (a command, an error, a
   log), right-click and choose **Explain This**. The panel says what it
@@ -224,7 +242,7 @@ feature that asks the model, and each feature has its own toggle under it:
 - **Copy and Run.** A suggested command has **Copy** and **Run** buttons
   to its right: Copy puts it on the clipboard, and Run types it into the
   pane and runs it, as Return does. From the keyboard: Cmd+Shift+E
-  (Ctrl+Shift+E on Windows) focuses the panel, then Return runs the
+  (Ctrl+Shift+E on Windows and Linux) focuses the panel, then Return runs the
   command and Cmd+C (Ctrl+C) copies it.
 
 What is sent, and where:
@@ -250,7 +268,7 @@ adds: the grid, tabs, shells, accent color and LLM integration.
   libghostty`). The
   [coverage table](docs/macos.md#ghostty-feature-coverage) lists what the
   Ghostty app provides that ghostgrid replaces or leaves out.
-- **Windows** maps the options xterm.js can honor. Its
+- **Windows and Linux** map the options xterm.js can honor. The
   [coverage table](windows/README.md#ghostty-feature-coverage) lists them.
 
 ## Build from source
@@ -287,6 +305,21 @@ cd ghostgrid\windows
 .\build.cmd install   # build the installer and install it for the current user
 ```
 
+### Linux
+
+Needs Node.js 20+, Rust 1.86+ and the WebKitGTK 4.1 and GTK 3 development
+files ([docs/linux.md](docs/linux.md#build-from-source) lists the packages
+per distribution).
+
+```bash
+git clone https://github.com/brettbergin/ghostgrid.git
+cd ghostgrid/windows
+./build.sh run       # dev build with hot reload
+./build.sh test      # vitest and cargo test
+./build.sh check     # typecheck, tests, clippy and the release app (what CI runs)
+./build.sh install   # build the AppImage and install it in ~/.local/bin with a menu entry
+```
+
 ## How it is put together
 
 ```
@@ -296,10 +329,11 @@ Sources/GhostGridCore        platform-free logic with unit tests: layout, sessio
 Sources/ghostgrid-sessiond   the helper that owns every pane's shell
 Tests/GhostGridTests         tests for the core module and the helper
 Scripts/                     bundling, releases, the gg command
-windows/src                  the Windows front end (TypeScript, xterm.js)
-windows/src-tauri            the Windows app process (Rust, Tauri)
-windows/crates               the Windows core and helper, ported from the Swift ones
+windows/src                  the Windows and Linux front end (TypeScript, xterm.js)
+windows/src-tauri            the Windows and Linux app process (Rust, Tauri)
+windows/crates               their core and helper, ported from the Swift ones
 docs/macos.md                the macOS reference, including releases
+docs/linux.md                the Linux reference, including releases
 ```
 
 The macOS app links
@@ -317,14 +351,16 @@ Issues and pull requests are welcome.
   with your ghostgrid version, your OS, and the steps that show it. For
   shells that ended unexpectedly on macOS, attach
   `~/Library/Logs/ghostgrid/sessiond.log`.
-- **Sending a change?** Run `make check` on macOS or `.\build.cmd check`
-  in `windows\` first. CI runs both on every pull request. A first-time
+- **Sending a change?** Run `make check` on macOS, `.\build.cmd check`
+  in `windows\` on Windows, or `./build.sh check` in `windows/` on Linux
+  first. CI runs all three on every pull request. A first-time
   contributor's run waits for approval.
 - **Keep logic testable.** Behavior that does not need the UI lives in
   `GhostGridCore` (and its Windows counterparts `windows/src/core` and
   `windows/crates/ghostgrid-core`) with unit tests beside it. New logic
   should come with tests.
-- **Two apps, one behavior.** The Windows app mirrors the macOS one. If
+- **Two apps, one behavior.** The Windows and Linux app mirrors the
+  macOS one. If
   your change affects both and you can only do one, say so in the pull
   request.
 - **New LLM features** sit behind the LLM integration master switch, with

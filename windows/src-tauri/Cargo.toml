@@ -1,6 +1,6 @@
 [package]
 name = "ghostgrid"
-description = "A Windows terminal where each tab is an animated, auto-balanced grid of panes."
+description = "A terminal where each tab is an animated, auto-balanced grid of panes (Windows and Linux)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -31,6 +31,12 @@ tauri-plugin-updater = { version = "2", default-features = false, features = ["r
 url = "2"
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
 
+ghostgrid-sessiond = { path = "../crates/ghostgrid-sessiond" }
+
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true
-ghostgrid-sessiond = { path = "../crates/ghostgrid-sessiond" }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+# X11 and Wayland (wlr/ext data-control) clipboards.
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }

@@ -1,5 +1,6 @@
 //! The bits of Windows ghostgrid talks to directly: the clipboard, opening
-//! links and files with their default app, and putting `gg` on PATH.
+//! links and files with their default app, putting `gg` on PATH, and the
+//! window under a point.
 
 use std::ptr::null_mut;
 

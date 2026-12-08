@@ -145,6 +145,8 @@ export class WindowController implements GridHost {
       config: () => this.config,
       shells: () => this.shellList,
       osBuild: this.data.osBuild,
+      platform: this.data.platform,
+      launcherShells: this.data.launcherShells,
       isLookedAt: (pane) => document.hasFocus() && this.tabs.selectedTab === grid && grid.focusedPane === pane,
       focusPane: (pane) => grid.focusPane(pane),
       closePane: (pane, terminate) => grid.removePane(pane, terminate),

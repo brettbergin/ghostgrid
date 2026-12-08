@@ -55,11 +55,14 @@ fn separator_for(path: &str) -> char {
     }
 }
 
-/// `name` inside Windows folder `dir`, as written (no normalizing), so a
-/// candidate path reads the way the user's PATH spells it.
+/// `name` inside folder `dir`, as written (no normalizing), so a
+/// candidate path reads the way the user's PATH spells it: with `/` in a
+/// POSIX folder (`/usr/bin`, Linux), `\\` in a Windows one.
 pub fn in_folder(dir: &str, name: &str) -> String {
     if dir.ends_with(is_separator) {
         format!("{dir}{name}")
+    } else if dir.starts_with('/') && !dir.starts_with("//") {
+        format!("{dir}/{name}")
     } else {
         format!("{dir}\\{name}")
     }

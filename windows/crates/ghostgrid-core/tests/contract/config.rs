@@ -276,6 +276,8 @@ fn ghostgrid_config_wins() {
     );
 }
 
+// Windows paths, joined by std::path as Windows joins them.
+#[cfg(windows)]
 #[test]
 fn the_config_is_looked_for_in_each_base_in_order() {
     let profile = PathBuf::from("C:\\Users\\me\\.config");
@@ -323,4 +325,17 @@ fn the_config_is_looked_for_in_each_base_in_order() {
         )),
         "XDG_CONFIG_HOME is optional"
     );
+}
+
+#[test]
+fn on_linux_the_config_is_in_xdg_config_home_then_home() {
+    let env = [("XDG_CONFIG_HOME", "/home/me/.xdg"), ("HOME", "/home/me")];
+    let home = PathBuf::from("/home/me/.config");
+    let home = home.to_str().unwrap();
+    assert_eq!(find(&env, &[candidate(home, "config")]), Some(candidate(home, "config")));
+    assert_eq!(
+        find(&env, &[candidate(home, "config"), candidate("/home/me/.xdg", "config.ghostty")]),
+        Some(candidate("/home/me/.xdg", "config.ghostty"))
+    );
+    assert_eq!(find(&[("HOME", "/home/me")], &[candidate(home, "config.ghostty")]), Some(candidate(home, "config.ghostty")));
 }

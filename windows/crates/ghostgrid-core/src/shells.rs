@@ -9,6 +9,7 @@ use serde::{Serialize, Serializer};
 use std::collections::BTreeMap;
 
 pub mod hooks;
+pub mod unix;
 
 pub use crate::paths::{from_wsl_path, to_wsl_path};
 

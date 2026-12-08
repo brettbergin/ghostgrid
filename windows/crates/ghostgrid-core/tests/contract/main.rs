@@ -16,5 +16,6 @@ mod quit_sender;
 mod session;
 mod settings;
 mod shells;
+mod shells_unix;
 mod support;
 mod terminal;
