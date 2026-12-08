@@ -8,6 +8,14 @@
 # - secret TAURI_SIGNING_PRIVATE_KEY (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 #   if the key has one): the updater signing key, the same one Windows uses.
 # - variable GHOSTGRID_UPDATER_PUBKEY: its public half, built into the app.
+# - secret APT_SIGNING_KEY (and APT_SIGNING_KEY_PASSPHRASE if it has one):
+#   the armored GPG private key that signs the apt repository.
+#
+# After uploading, the apt job adds the release's .deb packages to the apt
+# repository on the gh-pages branch (served by GitHub Pages at
+# https://brettbergin.github.io/ghostgrid/apt), so `apt upgrade` picks them
+# up. It only does that for the latest release, so re-running an older tag
+# by hand never rolls the repository back.
 #
 # Run it by hand (Actions > Linux release > Run workflow) to add Linux
 # packages to an existing release, e.g. one published before this existed.
@@ -130,3 +138,76 @@ jobs:
           find packages -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) -print0 \
             | xargs -0 gh release upload "$TAG" --clobber --repo "$GITHUB_REPOSITORY"
           gh release upload "$TAG" latest-linux.json --clobber --repo "$GITHUB_REPOSITORY"
+
+  apt:
+    name: Update the apt repository
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pages: write
+    # One update of gh-pages at a time, whatever the tag.
+    concurrency:
+      group: apt-repository
+      cancel-in-progress: false
+    steps:
+      - name: Latest release only
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$latest" = "$TAG" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$TAG is not the latest release ($latest), so the apt repository stays as it is"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        if: steps.latest.outputs.go == 'true'
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: steps.latest.outputs.go == 'true'
+        with:
+          path: packages
+          pattern: linux-*
+      - name: Current site
+        if: steps.latest.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/$GITHUB_REPOSITORY" gh-pages >/dev/null; then
+            git clone --quiet --depth 1 --branch gh-pages "https://github.com/$GITHUB_REPOSITORY" site
+            rm -rf site/.git
+          else
+            mkdir site
+          fi
+      - name: Add the packages and sign
+        if: steps.latest.outputs.go == 'true'
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          APT_SIGNING_KEY_PASSPHRASE: ${{ secrets.APT_SIGNING_KEY_PASSPHRASE }}
+        run: |
+          if [ -z "$APT_SIGNING_KEY" ]; then
+            echo "::error::Set the APT_SIGNING_KEY secret (see docs/linux.md, Releases)"
+            exit 1
+          fi
+          windows/scripts/apt-repo.sh packages site
+      - name: Publish to gh-pages
+        if: steps.latest.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # One commit, replacing the branch, so old packages do not pile up
+          # in its history.
+          cd site
+          git init --quiet --initial-branch gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "apt repository for $TAG"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/$GITHUB_REPOSITORY" gh-pages
+          # A push with this token may not start a Pages build on its own.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent || echo "::warning::could not request a Pages build"
